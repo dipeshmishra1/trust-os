@@ -17,6 +17,7 @@ SNAPSHOT_ROOT.mkdir(parents=True, exist_ok=True)
 
 ADMIN_TOKEN = os.getenv("TRUST_OS_ADMIN_TOKEN", "")
 AGENT_TOKEN = os.getenv("TRUST_OS_AGENT_TOKEN", "")
+ENVIRONMENT = os.getenv("TRUST_OS_ENV", "development").lower()
 ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.getenv("TRUST_OS_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
@@ -30,8 +31,27 @@ SNAPSHOT_ROOTS = [
 bearer = HTTPBearer(auto_error=False)
 
 
+def validate_production_config():
+    if ENVIRONMENT not in {"production", "prod"}:
+        return
+    tokens = (ADMIN_TOKEN, AGENT_TOKEN)
+    if (
+        any(len(token) < 32 or "replace-with" in token for token in tokens)
+        or hmac.compare_digest(ADMIN_TOKEN, AGENT_TOKEN)
+    ):
+        raise RuntimeError(
+            "Production requires distinct TRUST_OS_ADMIN_TOKEN and "
+            "TRUST_OS_AGENT_TOKEN values of at least 32 characters"
+        )
+
+
+validate_production_config()
+
+
 def require_admin(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
     if not ADMIN_TOKEN:
+        if ENVIRONMENT in {"production", "prod"}:
+            raise HTTPException(status_code=503, detail="admin authentication is not configured")
         return "development"
     token = credentials.credentials if credentials else ""
     if not hmac.compare_digest(token, ADMIN_TOKEN):
@@ -41,11 +61,11 @@ def require_admin(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
 
 def require_agent(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
     if not AGENT_TOKEN:
+        if ENVIRONMENT in {"production", "prod"}:
+            raise HTTPException(status_code=503, detail="agent authentication is not configured")
         return "development"
     token = credentials.credentials if credentials else ""
-    if hmac.compare_digest(token, AGENT_TOKEN) or (
-        ADMIN_TOKEN and hmac.compare_digest(token, ADMIN_TOKEN)
-    ):
+    if hmac.compare_digest(token, AGENT_TOKEN):
         return "agent"
     raise HTTPException(status_code=401, detail="invalid agent token")
 
@@ -88,8 +108,36 @@ def init_db():
         );
         """
     )
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(snapshots)")}
+    if "source_kind" not in columns:
+        conn.execute(
+            "ALTER TABLE snapshots ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'legacy'"
+        )
     conn.commit()
     conn.close()
+
+
+def snapshot_digest(root: Path, source_kind: str) -> str:
+    if source_kind == "file":
+        files = [path for path in root.iterdir() if path.is_file() and not path.is_symlink()]
+        if len(files) != 1:
+            raise ValueError("file snapshot must contain exactly one regular file")
+        return hashlib.sha256(files[0].read_bytes()).hexdigest()
+
+    hasher = hashlib.sha256()
+    files = sorted(
+        path for path in root.rglob("*")
+        if path.is_file() and not path.is_symlink()
+    )
+    for path in files:
+        hasher.update(str(path.relative_to(root)).encode())
+        hasher.update(path.read_bytes())
+    return hasher.hexdigest()
+
+
+def is_allowed_snapshot_path(path: Path) -> bool:
+    resolved = path.resolve()
+    return any(resolved == root or root in resolved.parents for root in SNAPSHOT_ROOTS)
 
 
 def audit(actor: str, action: str, result: str, detail: dict):
@@ -163,6 +211,8 @@ class LoginIn(BaseModel):
 @app.post("/api/auth/login")
 def login(login: LoginIn):
     if not ADMIN_TOKEN:
+        if ENVIRONMENT in {"production", "prod"}:
+            raise HTTPException(status_code=503, detail="admin authentication is not configured")
         return {"authenticated": True}
     if not hmac.compare_digest(login.token, ADMIN_TOKEN):
         raise HTTPException(status_code=401, detail="invalid admin token")
@@ -218,7 +268,7 @@ def ingest_event(event: EventIn, role=Depends(require_agent)):
 def evaluate_tool(request: ToolRequest, role=Depends(require_agent)):
     destructive = request.action in {"delete", "bulk_delete", "deploy", "export", "write"}
     sensitive = request.sensitivity in {"secret", "production"}
-    outside_sandbox = not request.target.startswith("/tmp/trust-os")
+    outside_sandbox = not is_allowed_snapshot_path(Path(request.target))
 
     if destructive and (sensitive or outside_sandbox):
         approval_id = str(uuid.uuid4())
@@ -281,37 +331,32 @@ def create_snapshot(snapshot: SnapshotIn, role=Depends(require_admin)):
     if not source.exists():
         raise HTTPException(404, "snapshot source does not exist")
     source = source.resolve()
-    if not any(source == root or root in source.parents for root in SNAPSHOT_ROOTS):
+    if not is_allowed_snapshot_path(source):
         raise HTTPException(403, "snapshot source is outside the allowed recovery roots")
     snapshot_id = str(uuid.uuid4())
     destination = SNAPSHOT_ROOT / snapshot_id
     destination.mkdir(parents=True)
+    source_kind = "file" if source.is_file() else "directory"
     if source.is_file():
         import shutil
         shutil.copy2(source, destination / source.name)
-        digest_source = destination / source.name
     else:
         import shutil
         for item in source.rglob("*"):
+            if item.is_symlink():
+                continue
             if item.is_file():
                 target = destination / item.relative_to(source)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(item, target)
-        digest_source = destination
-
-    if digest_source.is_dir():
-        hasher = hashlib.sha256()
-        for file in sorted(p for p in digest_source.rglob("*") if p.is_file()):
-            hasher.update(str(file.relative_to(digest_source)).encode())
-            hasher.update(file.read_bytes())
-        digest = hasher.hexdigest()
-    else:
-        digest = hashlib.sha256(digest_source.read_bytes()).hexdigest()
+    digest = snapshot_digest(destination, source_kind)
 
     conn = db()
     conn.execute(
-        "INSERT INTO snapshots VALUES (?, ?, ?, ?, ?, ?)",
-        (snapshot_id, snapshot.name, str(source), digest, "verified", utcnow()),
+        """INSERT INTO snapshots
+           (id, name, source, sha256, status, created_at, source_kind)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (snapshot_id, snapshot.name, str(source), digest, "verified", utcnow(), source_kind),
     )
     conn.commit()
     conn.close()
@@ -321,6 +366,10 @@ def create_snapshot(snapshot: SnapshotIn, role=Depends(require_admin)):
 
 @app.post("/api/snapshots/{snapshot_id}/restore")
 def restore_snapshot(snapshot_id: str, role=Depends(require_admin)):
+    try:
+        uuid.UUID(snapshot_id)
+    except ValueError:
+        raise HTTPException(404, "snapshot not found") from None
     conn = db()
     row = conn.execute("SELECT * FROM snapshots WHERE id=?", (snapshot_id,)).fetchone()
     conn.close()
@@ -328,22 +377,41 @@ def restore_snapshot(snapshot_id: str, role=Depends(require_admin)):
         raise HTTPException(404, "snapshot not found")
     source = SNAPSHOT_ROOT / snapshot_id
     target = Path(row["source"])
-    target = target.resolve()
-    if not any(target == root or root in target.parents for root in SNAPSHOT_ROOTS):
+    if not is_allowed_snapshot_path(target):
         raise HTTPException(403, "restore target is outside the allowed recovery roots")
     if not source.exists():
         raise HTTPException(404, "snapshot data missing")
+    source_kind = row["source_kind"]
+    try:
+        if source_kind == "legacy":
+            directory_digest = snapshot_digest(source, "directory")
+            source_kind = "directory"
+            if not hmac.compare_digest(directory_digest, row["sha256"]):
+                file_digest = snapshot_digest(source, "file")
+                if not hmac.compare_digest(file_digest, row["sha256"]):
+                    raise ValueError("legacy snapshot digest does not match")
+                source_kind = "file"
+            actual_digest = row["sha256"]
+        else:
+            actual_digest = snapshot_digest(source, source_kind)
+    except (OSError, ValueError):
+        audit("admin", "snapshot.restore", "integrity_failed", {"snapshot_id": snapshot_id})
+        raise HTTPException(409, "snapshot integrity check failed") from None
+    if not hmac.compare_digest(actual_digest, row["sha256"]):
+        audit("admin", "snapshot.restore", "integrity_failed", {"snapshot_id": snapshot_id})
+        raise HTTPException(409, "snapshot integrity check failed")
+
     import shutil
-    if target.is_dir():
+    if source_kind == "directory":
         target.mkdir(parents=True, exist_ok=True)
-        for item in source.iterdir():
-            if item.is_dir():
-                shutil.copytree(item, target / item.name, dirs_exist_ok=True)
-            else:
-                shutil.copy2(item, target / item.name)
+        for item in source.rglob("*"):
+            if item.is_file() and not item.is_symlink():
+                destination = target / item.relative_to(source)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item, destination)
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
-        file = next(source.iterdir())
+        file = next(item for item in source.iterdir() if item.is_file())
         shutil.copy2(file, target)
     audit("admin", "snapshot.restore", "verified", {"snapshot_id": snapshot_id})
     return {"snapshot_id": snapshot_id, "status": "restored", "target": str(target)}

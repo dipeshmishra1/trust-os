@@ -8,7 +8,9 @@ and daily reporting control plane.
 ```bash
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-# Put the generated values into TRUST_OS_ADMIN_TOKEN and TRUST_OS_AGENT_TOKEN in .env
+# Generate two different values and set TRUST_OS_ADMIN_TOKEN and
+# TRUST_OS_AGENT_TOKEN in .env. The API refuses production startup for empty,
+# short, placeholder, or identical tokens.
 mkdir -p /tmp/trust-os/demo
 docker compose up --build -d
 ```
@@ -62,4 +64,11 @@ npm run dev -- --host 0.0.0.0
 - `TRUST_OS_SNAPSHOT_ROOT`: directory that stores snapshot archives.
 - `TRUST_OS_SNAPSHOT_ROOTS`: comma-separated directories agents/admins may snapshot or restore.
 
-Keep tokens in a secrets manager for hosted deployments. SQLite is suitable for a single-node pilot; use PostgreSQL and migrate before multi-node production.
+Production mode refuses startup unless admin and agent tokens are distinct,
+non-placeholder values with at least 32 characters. Keep tokens in a secrets
+manager for hosted deployments. Restore verifies snapshot contents against the
+stored SHA-256 digest before copying; directory restores overlay files and do not
+delete additional files created after the snapshot.
+
+SQLite is suitable for a single-node pilot; use PostgreSQL and migrate before
+multi-node production.

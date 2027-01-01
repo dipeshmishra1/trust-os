@@ -4,6 +4,8 @@ services:
       context: ./backend
     env_file:
       - .env
+    environment:
+      TRUST_OS_ENV: production
     ports:
       - "8000:8000"
     volumes:
