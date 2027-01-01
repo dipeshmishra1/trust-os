@@ -321,4 +321,93 @@ function PanelTitle({ title, action }) { return <div className="panel-title"><h2
 function Empty({ text }) { return <div className="empty"><div>◇</div><p>{text}</p></div>; }
 function Table({ headers, children }) { return <div className="table-wrap"><table><thead><tr>{headers.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>; }
 
-createRoot(document.getElementById("root")).render(<App />);
+function LandingPage() {
+  const pilotUrl = "https://github.com/dipeshmishra1/trust-os/issues/new?title=TRUST%20OS%20pilot%20access";
+  const repoUrl = "https://github.com/dipeshmishra1/trust-os";
+  return (
+    <main className="landing">
+      <nav className="landing-nav" aria-label="Primary navigation">
+        <a className="landing-brand" href="/trust-os/" aria-label="TRUST OS home">
+          <span className="brand-mark">T</span>
+          <strong>TRUST OS</strong>
+        </a>
+        <div>
+          <a href="#features">Features</a>
+          <a href="#security">Security</a>
+          <a className="landing-nav-cta" href={pilotUrl} target="_blank" rel="noreferrer">Request pilot</a>
+        </div>
+      </nav>
+
+      <section className="landing-hero">
+        <div className="landing-copy">
+          <span className="landing-kicker">AI ACTION GOVERNANCE</span>
+          <h1>Give AI agents speed.<br /><em>Keep humans in control.</em></h1>
+          <p>TRUST OS governs destructive AI actions across Linux endpoints, requires approval, verifies recovery, and preserves every decision.</p>
+          <div className="landing-actions">
+            <a className="primary-cta" href={pilotUrl} target="_blank" rel="noreferrer">Request early access <span>→</span></a>
+            <a className="secondary-cta" href={repoUrl} target="_blank" rel="noreferrer">Explore the product</a>
+          </div>
+        </div>
+        <div className="product-preview" aria-label="TRUST OS control plane preview">
+          <div className="preview-topbar"><span /><span /><span /><b>TRUST OS</b></div>
+          <div className="preview-body">
+            <aside><b>T</b><span className="preview-active" /><span /><span /><span /></aside>
+            <div className="preview-content">
+              <div className="preview-heading"><div><small>CONTROL PLANE</small><strong>Overview</strong></div><span>● SYSTEM LIVE</span></div>
+              <div className="preview-stats">
+                <div><small>Devices</small><strong>24</strong><span>22 online</span></div>
+                <div><small>Incidents</small><strong>7</strong><span>2 critical</span></div>
+                <div><small>Approvals</small><strong>3</strong><span>pending review</span></div>
+                <div><small>Snapshots</small><strong>18</strong><span>verified</span></div>
+              </div>
+              <div className="preview-panels">
+                <div><b>Security timeline</b><p><i />Rapid file-change pattern detected</p><p><i />New endpoint enrolled</p><p><i />Snapshot integrity verified</p></div>
+                <div><b>Approval queue</b><p><i />filesystem:delete <button>Approve</button></p><p><i />agent:deploy <button>Approve</button></p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-proof" aria-label="Core capabilities">
+        <div><strong>Linux endpoint visibility</strong><span>Heartbeat and activity telemetry</span></div>
+        <div><strong>Approval-gated actions</strong><span>One-time, target-bound permits</span></div>
+        <div><strong>Verified recovery</strong><span>Hash-checked snapshot restores</span></div>
+        <div><strong>Tamper-evident audit</strong><span>Actor, action, and decision trail</span></div>
+      </section>
+
+      <section id="features" className="landing-features">
+        <div className="landing-section-heading"><span>ONE CONTROL PLANE</span><h2>From risky intent to verified outcome.</h2></div>
+        <div className="feature-grid">
+          <article><span>01</span><h3>Detect</h3><p>Monitor Linux endpoint activity and surface rapid file-change patterns and security events.</p></article>
+          <article><span>02</span><h3>Govern</h3><p>Require human approval for destructive or sensitive AI operations before execution can proceed.</p></article>
+          <article><span>03</span><h3>Recover</h3><p>Create and restore snapshots with integrity checks and clearly scoped recovery roots.</p></article>
+        </div>
+      </section>
+
+      <section id="security" className="landing-security">
+        <div><span>BUILT FOR TRUST</span><h2>Security constraints are the product—not an afterthought.</h2></div>
+        <ul>
+          <li>Separate, revocable agent identities</li>
+          <li>15-minute approval expiry and replay protection</li>
+          <li>Exact action and target permit enforcement</li>
+          <li>Admin-only audit and recovery operations</li>
+        </ul>
+      </section>
+
+      <section className="landing-final">
+        <span>PILOT PROGRAM</span>
+        <h2>Protect the next AI action before it happens.</h2>
+        <a href={pilotUrl} target="_blank" rel="noreferrer">Request pilot access →</a>
+      </section>
+
+      <footer className="landing-footer">
+        <a className="landing-brand" href="/trust-os/"><span className="brand-mark">T</span><strong>TRUST OS</strong></a>
+        <span>Linux endpoint security for the AI-action era.</span>
+      </footer>
+    </main>
+  );
+}
+
+const isLandingPage = !window.location.hash.startsWith("#/app");
+createRoot(document.getElementById("root")).render(isLandingPage ? <LandingPage /> : <App />);
