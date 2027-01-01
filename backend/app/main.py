@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import json
@@ -140,6 +141,7 @@ def init_db():
             id TEXT PRIMARY KEY, actor TEXT, action TEXT, result TEXT,
             detail TEXT, created_at TEXT
         );
+        CREATE INDEX IF NOT EXISTS idx_audit_created_at_id ON audit(created_at DESC, id DESC);
         CREATE TABLE IF NOT EXISTS snapshots (
             id TEXT PRIMARY KEY, name TEXT, source TEXT, sha256 TEXT,
             status TEXT, created_at TEXT
@@ -661,11 +663,59 @@ def dashboard(role=Depends(require_admin)):
     snapshots = [dict(r) for r in conn.execute(
         "SELECT * FROM snapshots ORDER BY created_at DESC LIMIT 20"
     ).fetchall()]
+    audit_count = conn.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
     conn.close()
     return {
         "devices": devices,
         "events": events,
         "approvals": approvals,
         "snapshots": snapshots,
-        "audit_count": len(rows("audit")),
+        "audit_count": audit_count,
     }
+
+
+@app.get("/api/audit")
+def list_audit(
+    limit: int = Query(default=100, ge=1, le=200),
+    cursor: str | None = None,
+    role=Depends(require_admin),
+):
+    cursor_values = None
+    if cursor:
+        try:
+            encoded = cursor + "=" * (-len(cursor) % 4)
+            cursor_values = json.loads(base64.urlsafe_b64decode(encoded))
+            if (
+                not isinstance(cursor_values, list)
+                or len(cursor_values) != 2
+                or not all(isinstance(value, str) for value in cursor_values)
+            ):
+                raise ValueError
+            datetime.fromisoformat(cursor_values[0])
+        except (ValueError, json.JSONDecodeError):
+            raise HTTPException(400, "invalid audit cursor") from None
+
+    conn = db()
+    if cursor_values:
+        result = conn.execute(
+            """SELECT * FROM audit
+               WHERE created_at < ? OR (created_at = ? AND id < ?)
+               ORDER BY created_at DESC, id DESC LIMIT ?""",
+            (cursor_values[0], cursor_values[0], cursor_values[1], limit + 1),
+        ).fetchall()
+    else:
+        result = conn.execute(
+            "SELECT * FROM audit ORDER BY created_at DESC, id DESC LIMIT ?",
+            (limit + 1,),
+        ).fetchall()
+    total = conn.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+    conn.close()
+
+    has_more = len(result) > limit
+    items = [dict(row) for row in result[:limit]]
+    next_cursor = None
+    if has_more and items:
+        next_cursor = base64.urlsafe_b64encode(
+            json.dumps([items[-1]["created_at"], items[-1]["id"]]).encode()
+        ).decode().rstrip("=")
+    return {"items": items, "total": total, "next_cursor": next_cursor}

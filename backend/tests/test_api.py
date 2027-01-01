@@ -1,5 +1,6 @@
 import os
 import pytest
+import uuid
 
 os.environ.setdefault("TRUST_OS_ADMIN_TOKEN", "test-admin-token")
 os.environ.setdefault("TRUST_OS_AGENT_TOKEN", "test-agent-token")
@@ -49,6 +50,55 @@ def test_safe_action_is_allowed():
 def test_dashboard_requires_admin_authentication():
     response = client.get("/api/dashboard")
     assert response.status_code == 401
+
+
+def test_audit_endpoint_is_admin_only_and_cursor_paginated():
+    assert client.get("/api/audit").status_code == 401
+    first = client.get("/api/audit?limit=1", headers=admin_headers)
+    assert first.status_code == 200
+    page = first.json()
+    assert len(page["items"]) == 1
+    assert page["total"] >= 2
+    assert page["next_cursor"]
+
+    next_page = client.get(
+        "/api/audit",
+        headers=admin_headers,
+        params={"limit": 1, "cursor": page["next_cursor"]},
+    )
+    assert next_page.status_code == 200
+    assert len(next_page.json()["items"]) == 1
+    assert next_page.json()["items"][0]["id"] != page["items"][0]["id"]
+
+    malformed = client.get(
+        "/api/audit?cursor=not-valid",
+        headers=admin_headers,
+    )
+    assert malformed.status_code == 400
+
+
+def test_dashboard_audit_count_is_not_limited_to_latest_page():
+    conn = api_module.db()
+    conn.executemany(
+        "INSERT INTO audit VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (
+                str(uuid.uuid4()),
+                "test",
+                "count",
+                "recorded",
+                "{}",
+                "2000-01-01T00:00:00+00:00",
+            )
+            for _ in range(101)
+        ],
+    )
+    expected = conn.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+    conn.commit()
+    conn.close()
+
+    dashboard = client.get("/api/dashboard", headers=admin_headers)
+    assert dashboard.json()["audit_count"] == expected
 
 
 def test_admin_can_access_dashboard():

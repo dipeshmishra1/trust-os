@@ -33,10 +33,28 @@ function App() {
   const [agentName, setAgentName] = useState("");
   const [issuedAgent, setIssuedAgent] = useState(null);
   const [agentError, setAgentError] = useState("");
+  const [audit, setAudit] = useState({ items: [], total: 0, next_cursor: null });
+  const [auditError, setAuditError] = useState("");
 
   const refresh = () => api("/api/dashboard").then(setData).catch((error) => {
     if (String(error).includes("401")) setAuthenticated(false);
   });
+  async function loadAudit(cursor = null, append = false) {
+    try {
+      const query = cursor
+        ? `?limit=100&cursor=${encodeURIComponent(cursor)}`
+        : "?limit=100";
+      const result = await api(`/api/audit${query}`);
+      setAudit((current) => ({
+        ...result,
+        items: append ? [...current.items, ...result.items] : result.items,
+      }));
+      setAuditError("");
+    } catch (error) {
+      setAuditError(error.message);
+    }
+  }
+
   useEffect(() => {
     if (!authenticated) return;
     refresh();
@@ -44,6 +62,10 @@ function App() {
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
   }, [authenticated]);
+
+  useEffect(() => {
+    if (authenticated && active === "Audit log") loadAudit();
+  }, [authenticated, active]);
 
   async function login(event) {
     event.preventDefault();
@@ -115,7 +137,7 @@ function App() {
     }
   }
 
-  const pages = ["Overview", "Devices", "Incidents", "Approvals", "Recovery", "Reports", "Settings"];
+  const pages = ["Overview", "Devices", "Incidents", "Approvals", "Recovery", "Reports", "Audit log", "Settings"];
   const pending = data.approvals.filter((item) => item.status === "pending");
   const critical = data.events.filter((item) => item.severity === "critical").length;
 
@@ -125,6 +147,7 @@ function App() {
     setData({ devices: [], events: [], approvals: [], snapshots: [] });
     setAgents([]);
     setIssuedAgent(null);
+    setAudit({ items: [], total: 0, next_cursor: null });
   }
 
   if (!authenticated) {
@@ -213,6 +236,41 @@ function App() {
         {active === "Recovery" && <section className="panel recovery"><PanelTitle title="Verified snapshots" /><div className="source-row"><input value={source} onChange={e => setSource(e.target.value)} /><button onClick={snapshot}>Create snapshot</button></div>{data.snapshots.map(s => <div className="snapshot" key={s.id}><div className="check">✓</div><div><strong>{s.name}</strong><p>{s.source}</p><small>{s.sha256}</small></div><button onClick={() => restore(s.id)}>Restore</button></div>)}{!data.snapshots.length && <Empty text="Create a snapshot to begin recovery testing." />}</section>}
 
         {active === "Reports" && <section className="panel report"><PanelTitle title="Security reporting" /><div className="report-card"><span>DAILY</span><h3>Daily security summary</h3><p>Coverage, threats, approvals, and recovery health.</p><button onClick={report}>Generate report</button></div></section>}
+
+        {active === "Audit log" && (
+          <section className="panel">
+            <div className="panel-title">
+              <h2>Audit trail ({audit.total})</h2>
+              <button onClick={() => loadAudit()}>Refresh</button>
+            </div>
+            {auditError && <p className="login-error">{auditError}</p>}
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Result</th><th>Details</th></tr></thead>
+                <tbody>
+                  {audit.items.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{new Date(entry.created_at).toLocaleString()}</td>
+                      <td>{entry.actor}</td>
+                      <td>{entry.action}</td>
+                      <td>{entry.result}</td>
+                      <td><code className="audit-detail">{entry.detail}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!audit.items.length && !auditError && <Empty text="No audit events recorded." />}
+            {audit.next_cursor && (
+              <button
+                className="load-more"
+                onClick={() => loadAudit(audit.next_cursor, true)}
+              >
+                Load older events
+              </button>
+            )}
+          </section>
+        )}
 
         {active === "Settings" && (
           <section className="panel settings-panel">
