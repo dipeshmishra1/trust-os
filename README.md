@@ -99,3 +99,45 @@ After an administrator approves the request, call
 contains a one-time permit bound to the exact action and target; it expires 15
 minutes after the request and cannot be consumed again. The caller/runtime must
 still enforce that permit before executing the action.
+
+## Guarded runtime integration
+
+Use `agent/trust_guard.py` as the smallest enforcement boundary for runtime
+tool calls:
+
+```python
+from agent.trust_guard import ApprovalRequired, TrustGuard
+
+guard = TrustGuard(
+    base_url="https://<your-domain>",
+    agent_id="<issued-agent-id>",
+    agent_token="<issued-agent-token>",
+)
+
+try:
+    guard.execute(
+        tool="filesystem",
+        action="delete",
+        target="/srv/production/file",
+        executor=lambda: delete_file("/srv/production/file"),
+        sensitivity="production",
+    )
+except ApprovalRequired as pending:
+    print(f"Waiting for approval: {pending.approval_id}")
+```
+
+After an administrator approves `approval_id`, execute it only through:
+
+```python
+guard.execute_approved(
+    approval_id=pending.approval_id,
+    tool="filesystem",
+    action="delete",
+    target="/srv/production/file",
+    executor=lambda: delete_file("/srv/production/file"),
+)
+```
+
+`execute_approved` consumes the permit atomically and verifies the permit before
+calling the executor. Replay and mismatched agent/action/target calls fail
+instead of invoking the protected operation.
