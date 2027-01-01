@@ -6,8 +6,6 @@ services:
       - .env
     environment:
       TRUST_OS_ENV: production
-    ports:
-      - "8000:8000"
     volumes:
       - trust-os-data:/app/data
       - trust-os-backups:/app/backups
@@ -21,12 +19,27 @@ services:
   web:
     build:
       context: ./frontend
-    ports:
-      - "5173:80"
     depends_on:
       api:
         condition: service_healthy
 
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      TRUST_OS_DOMAIN: ${TRUST_OS_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+
 volumes:
   trust-os-data:
   trust-os-backups:
+  caddy-data:
+  caddy-config:

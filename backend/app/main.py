@@ -2,11 +2,12 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -29,19 +30,16 @@ SNAPSHOT_ROOTS = [
     if root.strip()
 ]
 bearer = HTTPBearer(auto_error=False)
+APPROVAL_TTL = timedelta(minutes=15)
 
 
 def validate_production_config():
     if ENVIRONMENT not in {"production", "prod"}:
         return
-    tokens = (ADMIN_TOKEN, AGENT_TOKEN)
-    if (
-        any(len(token) < 32 or "replace-with" in token for token in tokens)
-        or hmac.compare_digest(ADMIN_TOKEN, AGENT_TOKEN)
-    ):
+    if len(ADMIN_TOKEN) < 32 or "replace-with" in ADMIN_TOKEN:
         raise RuntimeError(
-            "Production requires distinct TRUST_OS_ADMIN_TOKEN and "
-            "TRUST_OS_AGENT_TOKEN values of at least 32 characters"
+            "Production requires a non-placeholder TRUST_OS_ADMIN_TOKEN "
+            "with at least 32 characters"
         )
 
 
@@ -60,18 +58,54 @@ def require_admin(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
 
 
 def require_agent(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
-    if not AGENT_TOKEN:
-        if ENVIRONMENT in {"production", "prod"}:
-            raise HTTPException(status_code=503, detail="agent authentication is not configured")
-        return "development"
     token = credentials.credentials if credentials else ""
-    if hmac.compare_digest(token, AGENT_TOKEN):
-        return "agent"
+    if token:
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        conn = db()
+        row = conn.execute(
+            "SELECT agent_id FROM agent_credentials WHERE token_hash=? AND revoked_at IS NULL",
+            (token_hash,),
+        ).fetchone()
+        conn.close()
+        if row:
+            return row["agent_id"]
+        if ENVIRONMENT not in {"production", "prod"} and AGENT_TOKEN and hmac.compare_digest(token, AGENT_TOKEN):
+            return None
+    elif ENVIRONMENT not in {"production", "prod"} and not AGENT_TOKEN:
+        return None
     raise HTTPException(status_code=401, detail="invalid agent token")
 
 
 def utcnow():
     return datetime.now(timezone.utc).isoformat()
+
+
+def new_approval_expiry():
+    return (datetime.now(timezone.utc) + APPROVAL_TTL).isoformat()
+
+
+def approval_status(conn, row):
+    if row["status"] not in {"pending", "approved"}:
+        return row["status"]
+    if not row["expires_at"]:
+        expires_at = new_approval_expiry()
+        conn.execute(
+            "UPDATE approvals SET expires_at=? WHERE id=? AND expires_at IS NULL",
+            (expires_at, row["id"]),
+        )
+        return row["status"]
+    expires_at = datetime.fromisoformat(row["expires_at"])
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= datetime.now(timezone.utc):
+        conn.execute(
+            """UPDATE approvals
+               SET status='expired', decided_at=COALESCE(decided_at, ?)
+               WHERE id=? AND status IN ('pending', 'approved')""",
+            (utcnow(), row["id"]),
+        )
+        return "expired"
+    return row["status"]
 
 
 def db():
@@ -97,6 +131,10 @@ def init_db():
             id TEXT PRIMARY KEY, agent TEXT, action TEXT, target TEXT,
             risk TEXT, reason TEXT, status TEXT, created_at TEXT,
             expires_at TEXT, decided_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS agent_credentials (
+            agent_id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL, revoked_at TEXT
         );
         CREATE TABLE IF NOT EXISTS audit (
             id TEXT PRIMARY KEY, actor TEXT, action TEXT, result TEXT,
@@ -142,12 +180,16 @@ def is_allowed_snapshot_path(path: Path) -> bool:
 
 def audit(actor: str, action: str, result: str, detail: dict):
     conn = db()
+    write_audit(conn, actor, action, result, detail)
+    conn.commit()
+    conn.close()
+
+
+def write_audit(conn, actor: str, action: str, result: str, detail: dict):
     conn.execute(
         "INSERT INTO audit VALUES (?, ?, ?, ?, ?, ?)",
         (str(uuid.uuid4()), actor, action, result, json.dumps(detail), utcnow()),
     )
-    conn.commit()
-    conn.close()
 
 
 def rows(table: str, limit: int = 100):
@@ -208,6 +250,14 @@ class LoginIn(BaseModel):
     token: str
 
 
+class ApprovalConsumerIn(BaseModel):
+    agent: str
+
+
+class AgentCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+
+
 @app.post("/api/auth/login")
 def login(login: LoginIn):
     if not ADMIN_TOKEN:
@@ -224,8 +274,55 @@ def health():
     return {"status": "healthy", "service": "trust-os-mvp", "time": utcnow()}
 
 
+@app.get("/api/agents")
+def list_agents(role=Depends(require_admin)):
+    conn = db()
+    agents = [
+        dict(row)
+        for row in conn.execute(
+            "SELECT agent_id, name, created_at, revoked_at FROM agent_credentials ORDER BY created_at DESC"
+        )
+    ]
+    conn.close()
+    return agents
+
+
+@app.post("/api/agents")
+def create_agent(agent: AgentCreateIn, role=Depends(require_admin)):
+    agent_id = f"agent-{uuid.uuid4().hex}"
+    token = secrets.token_urlsafe(32)
+    conn = db()
+    conn.execute(
+        "INSERT INTO agent_credentials VALUES (?, ?, ?, ?, NULL)",
+        (agent_id, agent.name, hashlib.sha256(token.encode()).hexdigest(), utcnow()),
+    )
+    write_audit(conn, "admin", "agent.create", "created", {"agent_id": agent_id, "name": agent.name})
+    conn.commit()
+    conn.close()
+    return {"id": agent_id, "name": agent.name, "token": token}
+
+
+@app.delete("/api/agents/{agent_id}")
+def revoke_agent(agent_id: str, role=Depends(require_admin)):
+    conn = db()
+    updated = conn.execute(
+        "UPDATE agent_credentials SET revoked_at=? WHERE agent_id=? AND revoked_at IS NULL",
+        (utcnow(), agent_id),
+    )
+    changed = updated.rowcount
+    if changed == 1:
+        write_audit(conn, "admin", "agent.revoke", "revoked", {"agent_id": agent_id})
+    conn.commit()
+    conn.close()
+    if changed != 1:
+        raise HTTPException(404, "active agent not found")
+    return {"id": agent_id, "status": "revoked"}
+
+
 @app.post("/api/devices/enroll")
-def enroll(device: DeviceIn, role=Depends(require_agent)):
+def enroll(device: DeviceIn, agent_identity=Depends(require_agent)):
+    if agent_identity and device.id != agent_identity:
+        raise HTTPException(403, "device ID does not match the authenticated agent")
     conn = db()
     conn.execute(
         "INSERT OR REPLACE INTO devices VALUES (?, ?, ?, ?, ?, ?)",
@@ -238,7 +335,9 @@ def enroll(device: DeviceIn, role=Depends(require_agent)):
 
 
 @app.post("/api/events")
-def ingest_event(event: EventIn, role=Depends(require_agent)):
+def ingest_event(event: EventIn, agent_identity=Depends(require_agent)):
+    if agent_identity and event.device_id != agent_identity:
+        raise HTTPException(403, "device ID does not match the authenticated agent")
     conn = db()
     event_id = str(uuid.uuid4())
     conn.execute(
@@ -265,7 +364,9 @@ def ingest_event(event: EventIn, role=Depends(require_agent)):
 
 
 @app.post("/api/tools/evaluate")
-def evaluate_tool(request: ToolRequest, role=Depends(require_agent)):
+def evaluate_tool(request: ToolRequest, agent_identity=Depends(require_agent)):
+    if agent_identity and request.agent != agent_identity:
+        raise HTTPException(403, "agent ID does not match the authenticated agent")
     destructive = request.action in {"delete", "bulk_delete", "deploy", "export", "write"}
     sensitive = request.sensitivity in {"secret", "production"}
     outside_sandbox = not is_allowed_snapshot_path(Path(request.target))
@@ -284,7 +385,7 @@ def evaluate_tool(request: ToolRequest, role=Depends(require_agent)):
                 "Sensitive or outside-sandbox action requires approval",
                 "pending",
                 utcnow(),
-                None,
+                new_approval_expiry(),
                 None,
             ),
         )
@@ -307,22 +408,99 @@ def decide(approval_id: str, decision: DecisionIn, role=Depends(require_admin)):
     if decision.decision not in {"approved", "denied"}:
         raise HTTPException(400, "decision must be approved or denied")
     conn = db()
+    conn.execute("BEGIN IMMEDIATE")
     row = conn.execute("SELECT * FROM approvals WHERE id=?", (approval_id,)).fetchone()
     if not row:
+        conn.rollback()
         conn.close()
         raise HTTPException(404, "approval not found")
-    if row["status"] != "pending":
+    status = approval_status(conn, row)
+    if status != "pending":
+        conn.commit()
+        conn.close()
+        raise HTTPException(409, f"approval is {status}")
+    updated = conn.execute(
+        "UPDATE approvals SET status=?, decided_at=? WHERE id=? AND status='pending'",
+        (decision.decision, utcnow(), approval_id),
+    )
+    if updated.rowcount != 1:
+        conn.rollback()
         conn.close()
         raise HTTPException(409, "approval already decided")
-    conn.execute(
-        "UPDATE approvals SET status=?, decided_at=? WHERE id=?",
-        (decision.decision, utcnow(), approval_id),
+    write_audit(
+        conn,
+        decision.approver,
+        "approval.decision",
+        decision.decision,
+        {"approval_id": approval_id},
     )
     conn.commit()
     conn.close()
-    audit(decision.approver, "approval.decision", decision.decision,
-          {"approval_id": approval_id})
     return {"id": approval_id, "status": decision.decision}
+
+
+@app.get("/api/approvals/{approval_id}/status")
+def get_approval_status(
+    approval_id: str,
+    agent: str = Query(min_length=1, max_length=128),
+    agent_identity=Depends(require_agent),
+):
+    if agent_identity and agent != agent_identity:
+        raise HTTPException(404, "approval not found")
+    conn = db()
+    row = conn.execute("SELECT * FROM approvals WHERE id=?", (approval_id,)).fetchone()
+    if not row or row["agent"] != agent:
+        conn.close()
+        raise HTTPException(404, "approval not found")
+    status = approval_status(conn, row)
+    conn.commit()
+    refreshed = conn.execute(
+        "SELECT expires_at FROM approvals WHERE id=?", (approval_id,)
+    ).fetchone()
+    expires_at = refreshed["expires_at"]
+    conn.close()
+    return {"id": approval_id, "status": status, "expires_at": expires_at}
+
+
+@app.post("/api/approvals/{approval_id}/consume")
+def consume_approval(
+    approval_id: str,
+    consumer: ApprovalConsumerIn,
+    agent_identity=Depends(require_agent),
+):
+    if agent_identity and consumer.agent != agent_identity:
+        raise HTTPException(404, "approval not found")
+    conn = db()
+    conn.execute("BEGIN IMMEDIATE")
+    row = conn.execute("SELECT * FROM approvals WHERE id=?", (approval_id,)).fetchone()
+    if not row or row["agent"] != consumer.agent:
+        conn.rollback()
+        conn.close()
+        raise HTTPException(404, "approval not found")
+    status = approval_status(conn, row)
+    if status != "approved":
+        conn.commit()
+        conn.close()
+        raise HTTPException(409, f"approval is {status}")
+    updated = conn.execute(
+        "UPDATE approvals SET status='consumed' WHERE id=? AND status='approved'",
+        (approval_id,),
+    )
+    if updated.rowcount != 1:
+        conn.rollback()
+        conn.close()
+        raise HTTPException(409, "approval already consumed")
+    permit = {
+        "approval_id": approval_id,
+        "agent": row["agent"],
+        "action": row["action"],
+        "target": row["target"],
+        "risk": row["risk"],
+    }
+    write_audit(conn, consumer.agent, "approval.consume", "allowed", permit)
+    conn.commit()
+    conn.close()
+    return {"id": approval_id, "status": "consumed", "permit": permit}
 
 
 @app.post("/api/snapshots")

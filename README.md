@@ -3,39 +3,46 @@
 TRUST OS is a Linux endpoint telemetry, AI action governance, incident, recovery,
 and daily reporting control plane.
 
-## Production-style Docker pilot
+## Single-host deployment with HTTPS
 
 ```bash
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-# Generate two different values and set TRUST_OS_ADMIN_TOKEN and
-# TRUST_OS_AGENT_TOKEN in .env. The API refuses production startup for empty,
-# short, placeholder, or identical tokens.
+# Set TRUST_OS_ADMIN_TOKEN to the generated value and TRUST_OS_DOMAIN to a
+# domain whose DNS A/AAAA records point at this host.
+# Set TRUST_OS_ALLOWED_ORIGINS=https://<your-domain>.
 mkdir -p /tmp/trust-os/demo
 docker compose up --build -d
 ```
 
-Open `http://localhost:5173` and sign in with `TRUST_OS_ADMIN_TOKEN`.
+Open `https://<your-domain>` and sign in with `TRUST_OS_ADMIN_TOKEN`. Caddy
+obtains and renews the TLS certificate; ports 80 and 443 must be reachable.
+The API and web containers are not published directly to the host.
+Open **Settings**, create a named agent, and copy its one-time token.
 
 In another terminal:
 
 ```bash
-TRUST_OS_AGENT_TOKEN="$(grep '^TRUST_OS_AGENT_TOKEN=' .env | cut -d= -f2-)"
 python3 agent/trust_agent.py \
-  --device demo-linux \
+  --device '<issued-agent-id>' \
   --watch /tmp/trust-os/demo \
-  --api-token "$TRUST_OS_AGENT_TOKEN" \
-  --simulate-ransomware
+  --api https://<your-domain>
 ```
 
-## Demo flow
+Set `TRUST_OS_AGENT_TOKEN` from a protected systemd `EnvironmentFile` or
+equivalent secret store before starting the process; avoid putting the token in
+command-line arguments. Revoke a lost token from **Settings** and issue a
+replacement. The API stores only a hash of the token.
 
-1. Enrol and run the Linux agent.
-2. Open **Approvals** and approve or deny the high-risk request.
-3. In **Recovery**, create a snapshot for `/tmp/trust-os/demo`, then restore it.
-4. Open **Reports** and generate a daily report.
+## Pilot workflow
 
-## Local development
+1. Enrol Linux agents with separate credentials.
+2. Review their incidents and any incoming approval requests.
+3. Use **Recovery** to snapshot an allowed folder and test its restore.
+4. Generate reports and check agent coverage.
+
+The optional `--simulate-ransomware` flag is for isolated testing only; it sends
+a synthetic alert and does not run malware.
 
 Backend:
 
@@ -58,17 +65,29 @@ npm run dev -- --host 0.0.0.0
 ## Security configuration
 
 - `TRUST_OS_ADMIN_TOKEN`: bearer token used to sign in to the control plane.
-- `TRUST_OS_AGENT_TOKEN`: bearer token used by Linux agents.
 - `TRUST_OS_ALLOWED_ORIGINS`: comma-separated browser origins allowed by CORS.
 - `TRUST_OS_DB`: persistent SQLite database path.
 - `TRUST_OS_SNAPSHOT_ROOT`: directory that stores snapshot archives.
-- `TRUST_OS_SNAPSHOT_ROOTS`: comma-separated directories agents/admins may snapshot or restore.
+- `TRUST_OS_SNAPSHOT_ROOTS`: comma-separated directories the admin may snapshot or restore.
 
-Production mode refuses startup unless admin and agent tokens are distinct,
-non-placeholder values with at least 32 characters. Keep tokens in a secrets
-manager for hosted deployments. Restore verifies snapshot contents against the
-stored SHA-256 digest before copying; directory restores overlay files and do not
-delete additional files created after the snapshot.
+Production mode refuses startup unless the admin token is a non-placeholder
+value with at least 32 characters. Create separate agent credentials from the
+admin UI; tokens are displayed once, hashed at rest, and individually revocable.
+Keep the admin token in a secrets manager for hosted deployments. Restore
+verifies snapshot contents against the stored SHA-256 digest before copying;
+directory restores overlay files and do not delete additional files created
+after the snapshot.
 
 SQLite is suitable for a single-node pilot; use PostgreSQL and migrate before
 multi-node production.
+
+## Approval integration contract
+
+The tool caller should treat `/api/tools/evaluate` as a gate: never perform a
+destructive action on an `approval_required` response. Poll
+`GET /api/approvals/{id}/status?agent=<agent-id>` with the agent bearer token.
+After an administrator approves the request, call
+`POST /api/approvals/{id}/consume` with that same agent ID. A successful response
+contains a one-time permit bound to the exact action and target; it expires 15
+minutes after the request and cannot be consumed again. The caller/runtime must
+still enforce that permit before executing the action.

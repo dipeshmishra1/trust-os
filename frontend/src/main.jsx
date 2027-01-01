@@ -29,6 +29,10 @@ function App() {
   const [authenticated, setAuthenticated] = useState(() => Boolean(localStorage.getItem("trust-os-admin-token")));
   const [loginToken, setLoginToken] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [agents, setAgents] = useState([]);
+  const [agentName, setAgentName] = useState("");
+  const [issuedAgent, setIssuedAgent] = useState(null);
+  const [agentError, setAgentError] = useState("");
 
   const refresh = () => api("/api/dashboard").then(setData).catch((error) => {
     if (String(error).includes("401")) setAuthenticated(false);
@@ -36,6 +40,7 @@ function App() {
   useEffect(() => {
     if (!authenticated) return;
     refresh();
+    api("/api/agents").then(setAgents).catch((error) => setAgentError(error.message));
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
   }, [authenticated]);
@@ -79,28 +84,48 @@ function App() {
     refresh();
   }
 
-  async function evaluateTool() {
-    await api("/api/tools/evaluate", {
-      method: "POST",
-      body: JSON.stringify({
-        agent: "demo-coding-agent",
-        tool: "filesystem",
-        action: "bulk_delete",
-        target: "/production",
-        sensitivity: "production",
-      }),
-    }).then(() => setNotice("High-risk AI action sent for approval"));
-    refresh();
-  }
-
   async function report() {
     await api("/api/reports/daily", { method: "POST" })
       .then((report) => setNotice(`Daily report generated: ${report.coverage.devices} device(s)`));
   }
 
-  const pages = ["Overview", "Devices", "Incidents", "Approvals", "Recovery", "Reports"];
+  async function createAgent(event) {
+    event.preventDefault();
+    try {
+      const created = await api("/api/agents", {
+        method: "POST",
+        body: JSON.stringify({ name: agentName }),
+      });
+      setIssuedAgent(created);
+      setAgentName("");
+      setAgentError("");
+      setAgents(await api("/api/agents"));
+    } catch (error) {
+      setAgentError(error.message);
+    }
+  }
+
+  async function revokeAgent(id) {
+    try {
+      await api(`/api/agents/${id}`, { method: "DELETE" });
+      setAgents(await api("/api/agents"));
+      setAgentError("");
+    } catch (error) {
+      setAgentError(error.message);
+    }
+  }
+
+  const pages = ["Overview", "Devices", "Incidents", "Approvals", "Recovery", "Reports", "Settings"];
   const pending = data.approvals.filter((item) => item.status === "pending");
   const critical = data.events.filter((item) => item.severity === "critical").length;
+
+  function signOut() {
+    localStorage.removeItem("trust-os-admin-token");
+    setAuthenticated(false);
+    setData({ devices: [], events: [], approvals: [], snapshots: [] });
+    setAgents([]);
+    setIssuedAgent(null);
+  }
 
   if (!authenticated) {
     return (
@@ -135,13 +160,12 @@ function App() {
             </button>
           ))}
         </nav>
-        <button className="settings"><span>{icons.settings}</span>Settings</button>
         <div className="profile"><div className="avatar">DM</div><div><strong>Dipesh Mishra</strong><span>Administrator</span></div></div>
       </aside>
       <main>
         <header>
           <div><span className="eyebrow">CONTROL PLANE</span><h1>{active}</h1></div>
-          <div className="header-actions"><span className="live">● SYSTEM LIVE</span><button onClick={evaluateTool}>+ Simulate AI action</button></div>
+          <div className="header-actions"><span className="live">● CONTROL PLANE</span><button onClick={signOut}>Sign out</button></div>
         </header>
         {notice && <div className="notice">{notice}<button onClick={() => setNotice("")}>×</button></div>}
 
@@ -189,6 +213,44 @@ function App() {
         {active === "Recovery" && <section className="panel recovery"><PanelTitle title="Verified snapshots" /><div className="source-row"><input value={source} onChange={e => setSource(e.target.value)} /><button onClick={snapshot}>Create snapshot</button></div>{data.snapshots.map(s => <div className="snapshot" key={s.id}><div className="check">✓</div><div><strong>{s.name}</strong><p>{s.source}</p><small>{s.sha256}</small></div><button onClick={() => restore(s.id)}>Restore</button></div>)}{!data.snapshots.length && <Empty text="Create a snapshot to begin recovery testing." />}</section>}
 
         {active === "Reports" && <section className="panel report"><PanelTitle title="Security reporting" /><div className="report-card"><span>DAILY</span><h3>Daily security summary</h3><p>Coverage, threats, approvals, and recovery health.</p><button onClick={report}>Generate report</button></div></section>}
+
+        {active === "Settings" && (
+          <section className="panel settings-panel">
+            <PanelTitle title="Endpoint agents" />
+            <p className="settings-intro">Create a unique credential for each Linux agent. The token is shown once; revoke and replace it if lost.</p>
+            <form className="source-row" onSubmit={createAgent}>
+              <input
+                value={agentName}
+                onChange={(event) => setAgentName(event.target.value)}
+                placeholder="Agent name"
+                maxLength={128}
+                required
+              />
+              <button type="submit">Create agent</button>
+            </form>
+            {agentError && <p className="login-error">{agentError}</p>}
+            {issuedAgent && (
+              <div className="agent-token">
+                <strong>Copy this token now; it will not be shown again.</strong>
+                <p>Agent ID: <code>{issuedAgent.id}</code></p>
+                <input value={issuedAgent.token} readOnly onFocus={(event) => event.target.select()} />
+              </div>
+            )}
+            {agents.map((agent) => (
+              <div className="agent-row" key={agent.agent_id}>
+                <div>
+                  <strong>{agent.name}</strong>
+                  <small>{agent.agent_id}</small>
+                </div>
+                <span className={`badge ${agent.revoked_at ? "denied" : "approved"}`}>
+                  {agent.revoked_at ? "revoked" : "active"}
+                </span>
+                {!agent.revoked_at && <button onClick={() => revokeAgent(agent.agent_id)}>Revoke</button>}
+              </div>
+            ))}
+            {!agents.length && <Empty text="No agents registered." />}
+          </section>
+        )}
       </main>
     </div>
   );

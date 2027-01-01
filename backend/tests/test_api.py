@@ -138,12 +138,73 @@ def test_production_requires_distinct_strong_tokens(monkeypatch):
     monkeypatch.setattr(api_module, "ENVIRONMENT", "production")
     monkeypatch.setattr(api_module, "ADMIN_TOKEN", "test-admin-token")
     monkeypatch.setattr(api_module, "AGENT_TOKEN", "test-agent-token")
-    with pytest.raises(RuntimeError, match="Production requires distinct"):
+    with pytest.raises(RuntimeError, match="Production requires a non-placeholder"):
         api_module.validate_production_config()
 
     monkeypatch.setattr(api_module, "ADMIN_TOKEN", "a" * 40)
     monkeypatch.setattr(api_module, "AGENT_TOKEN", "b" * 40)
     api_module.validate_production_config()
+
+
+def test_agent_tokens_bind_identity_and_can_be_revoked():
+    response = client.post(
+        "/api/agents",
+        headers=admin_headers,
+        json={"name": "production-agent-test"},
+    )
+    assert response.status_code == 200
+    credentials = response.json()
+    headers = {"Authorization": f"Bearer {credentials['token']}"}
+
+    conn = api_module.db()
+    stored = conn.execute(
+        "SELECT token_hash FROM agent_credentials WHERE agent_id=?",
+        (credentials["id"],),
+    ).fetchone()
+    conn.close()
+    assert stored["token_hash"] != credentials["token"]
+
+    allowed = client.post(
+        "/api/tools/evaluate",
+        headers=headers,
+        json={
+            "agent": credentials["id"],
+            "tool": "filesystem",
+            "action": "read",
+            "target": "/tmp/trust-os/safe.txt",
+        },
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["decision"] == "allow"
+
+    spoofed = client.post(
+        "/api/tools/evaluate",
+        headers=headers,
+        json={
+            "agent": "some-other-agent",
+            "tool": "filesystem",
+            "action": "read",
+            "target": "/tmp/trust-os/safe.txt",
+        },
+    )
+    assert spoofed.status_code == 403
+
+    revoked = client.delete(
+        f"/api/agents/{credentials['id']}",
+        headers=admin_headers,
+    )
+    assert revoked.status_code == 200
+    rejected = client.post(
+        "/api/tools/evaluate",
+        headers=headers,
+        json={
+            "agent": credentials["id"],
+            "tool": "filesystem",
+            "action": "read",
+            "target": "/tmp/trust-os/safe.txt",
+        },
+    )
+    assert rejected.status_code == 401
 
 
 def test_admin_token_cannot_authenticate_as_agent():
@@ -153,3 +214,103 @@ def test_admin_token_cannot_authenticate_as_agent():
         json={"id": "admin-as-agent", "platform": "linux"},
     )
     assert response.status_code == 401
+
+
+def test_approval_is_agent_claim_scoped_and_consumed_once():
+    created_agent = client.post(
+        "/api/agents",
+        headers=admin_headers,
+        json={"name": "approval-lifecycle-agent"},
+    ).json()
+    agent_id = created_agent["id"]
+    scoped_headers = {"Authorization": f"Bearer {created_agent['token']}"}
+    created = client.post(
+        "/api/tools/evaluate",
+        headers=scoped_headers,
+        json={
+            "agent": agent_id,
+            "tool": "filesystem",
+            "action": "delete",
+            "target": "/srv/production/data",
+        },
+    )
+    approval_id = created.json()["approval_id"]
+
+    pending = client.get(
+        f"/api/approvals/{approval_id}/status",
+        params={"agent": agent_id},
+        headers=scoped_headers,
+    )
+    assert pending.status_code == 200
+    assert pending.json()["status"] == "pending"
+
+    wrong_agent = client.get(
+        f"/api/approvals/{approval_id}/status",
+        params={"agent": "different-agent"},
+        headers=scoped_headers,
+    )
+    assert wrong_agent.status_code == 404
+
+    approved = client.post(
+        f"/api/approvals/{approval_id}/decision",
+        headers=admin_headers,
+        json={"decision": "approved"},
+    )
+    assert approved.status_code == 200
+
+    consumed = client.post(
+        f"/api/approvals/{approval_id}/consume",
+        headers=scoped_headers,
+        json={"agent": agent_id},
+    )
+    assert consumed.status_code == 200
+    assert consumed.json()["permit"] == {
+        "approval_id": approval_id,
+        "agent": agent_id,
+        "action": "filesystem:delete",
+        "target": "/srv/production/data",
+        "risk": "critical",
+    }
+
+    replay = client.post(
+        f"/api/approvals/{approval_id}/consume",
+        headers=scoped_headers,
+        json={"agent": agent_id},
+    )
+    assert replay.status_code == 409
+
+
+def test_expired_approval_cannot_be_approved_or_consumed():
+    created = client.post(
+        "/api/tools/evaluate",
+        headers=agent_headers,
+        json={
+            "agent": "expired-test-agent",
+            "tool": "filesystem",
+            "action": "write",
+            "target": "/srv/production/config",
+        },
+    )
+    approval_id = created.json()["approval_id"]
+    conn = api_module.db()
+    conn.execute(
+        "UPDATE approvals SET expires_at=? WHERE id=?",
+        ("2000-01-01T00:00:00+00:00", approval_id),
+    )
+    conn.commit()
+    conn.close()
+
+    status = client.get(
+        f"/api/approvals/{approval_id}/status",
+        params={"agent": "expired-test-agent"},
+        headers=agent_headers,
+    )
+    assert status.status_code == 200
+    assert status.json()["status"] == "expired"
+
+    decision = client.post(
+        f"/api/approvals/{approval_id}/decision",
+        headers=admin_headers,
+        json={"decision": "approved"},
+    )
+    assert decision.status_code == 409
