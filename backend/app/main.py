@@ -219,6 +219,10 @@ class DeviceIn(BaseModel):
     platform: str = "linux"
 
 
+class DeviceHeartbeatIn(BaseModel):
+    id: str
+
+
 class EventIn(BaseModel):
     device_id: str
     kind: str
@@ -332,6 +336,23 @@ def enroll(device: DeviceIn, agent_identity=Depends(require_agent)):
     conn.close()
     audit("system", "device.enroll", "allowed", device.model_dump())
     return {"id": device.id, "status": "enrolled"}
+
+
+@app.post("/api/devices/heartbeat")
+def heartbeat(device: DeviceHeartbeatIn, agent_identity=Depends(require_agent)):
+    if agent_identity and device.id != agent_identity:
+        raise HTTPException(403, "device ID does not match the authenticated agent")
+    conn = db()
+    updated = conn.execute(
+        "UPDATE devices SET status='online', last_seen=? WHERE id=?",
+        (utcnow(), device.id),
+    )
+    changed = updated.rowcount
+    conn.commit()
+    conn.close()
+    if changed != 1:
+        raise HTTPException(404, "device not enrolled")
+    return {"id": device.id, "status": "online"}
 
 
 @app.post("/api/events")
@@ -624,6 +645,12 @@ def generate_daily_report(role=Depends(require_admin)):
 @app.get("/api/dashboard")
 def dashboard(role=Depends(require_admin)):
     conn = db()
+    offline_before = (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat()
+    conn.execute(
+        "UPDATE devices SET status='offline' WHERE status='online' AND last_seen<?",
+        (offline_before,),
+    )
+    conn.commit()
     devices = [dict(r) for r in conn.execute("SELECT * FROM devices").fetchall()]
     events = [dict(r) for r in conn.execute(
         "SELECT * FROM events ORDER BY created_at DESC LIMIT 10"

@@ -70,6 +70,38 @@ def test_agent_endpoint_requires_agent_authentication():
     assert response.status_code == 401
 
 
+def test_heartbeat_updates_device_and_dashboard_marks_stale_agents_offline():
+    device_id = "heartbeat-test-device"
+    enrolled = client.post(
+        "/api/devices/enroll",
+        headers=agent_headers,
+        json={"id": device_id},
+    )
+    assert enrolled.status_code == 200
+
+    conn = api_module.db()
+    conn.execute(
+        "UPDATE devices SET last_seen='2000-01-01T00:00:00+00:00' WHERE id=?",
+        (device_id,),
+    )
+    conn.commit()
+    conn.close()
+
+    dashboard = client.get("/api/dashboard", headers=admin_headers)
+    device = next(item for item in dashboard.json()["devices"] if item["id"] == device_id)
+    assert device["status"] == "offline"
+
+    heartbeat = client.post(
+        "/api/devices/heartbeat",
+        headers=agent_headers,
+        json={"id": device_id},
+    )
+    assert heartbeat.status_code == 200
+    refreshed = client.get("/api/dashboard", headers=admin_headers)
+    device = next(item for item in refreshed.json()["devices"] if item["id"] == device_id)
+    assert device["status"] == "online"
+
+
 def test_snapshot_rejects_source_outside_allowed_roots():
     response = client.post(
         "/api/snapshots",
@@ -176,6 +208,18 @@ def test_agent_tokens_bind_identity_and_can_be_revoked():
     )
     assert allowed.status_code == 200
     assert allowed.json()["decision"] == "allow"
+    enrolled = client.post(
+        "/api/devices/enroll",
+        headers=headers,
+        json={"id": credentials["id"]},
+    )
+    assert enrolled.status_code == 200
+    spoofed_heartbeat = client.post(
+        "/api/devices/heartbeat",
+        headers=headers,
+        json={"id": "different-device"},
+    )
+    assert spoofed_heartbeat.status_code == 403
 
     spoofed = client.post(
         "/api/tools/evaluate",

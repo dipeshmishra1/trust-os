@@ -37,9 +37,11 @@ replacement. The API stores only a hash of the token.
 ## Pilot workflow
 
 1. Enrol Linux agents with separate credentials.
-2. Review their incidents and any incoming approval requests.
-3. Use **Recovery** to snapshot an allowed folder and test its restore.
-4. Generate reports and check agent coverage.
+2. Agent heartbeats keep device presence current; devices without a heartbeat
+   for 90 seconds appear offline.
+3. Review incidents and any incoming approval requests.
+4. Use **Recovery** to snapshot an allowed folder and test its restore.
+5. Generate reports and check agent coverage.
 
 The optional `--simulate-ransomware` flag is for isolated testing only; it sends
 a synthetic alert and does not run malware.

@@ -45,6 +45,7 @@ def main():
     }, args.api_token)
 
     previous = {}
+    last_heartbeat = time.monotonic()
     print(f"TRUST OS agent enrolled: {args.device}")
     print(f"Watching: {watch.resolve()}")
 
@@ -60,6 +61,12 @@ def main():
         print("Submitted safe ransomware-behavior simulation")
 
     while True:
+        if time.monotonic() - last_heartbeat >= 30:
+            post(args.api, "/api/devices/heartbeat", {
+                "id": args.device,
+            }, args.api_token)
+            last_heartbeat = time.monotonic()
+
         changed = []
         for path in watch.rglob("*"):
             if not path.is_file():
