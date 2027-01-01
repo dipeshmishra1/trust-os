@@ -46,6 +46,12 @@ replacement. The API stores only a hash of the token.
 The optional `--simulate-ransomware` flag is for isolated testing only; it sends
 a synthetic alert and does not run malware.
 
+The current agent takes a recursive hash baseline, then polls the selected
+folder every five seconds and reports an alert when five or more files are
+created, modified, or deleted in one scan. This is a useful pilot heuristic, not
+real-time prevention or a substitute for an endpoint security suite; tune and
+validate it against normal workloads before relying on alerts.
+
 Backend:
 
 ```bash
