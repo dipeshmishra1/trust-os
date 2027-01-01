@@ -1,18 +1,53 @@
 import hashlib
+import hmac
 import json
+import os
 import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
-
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-DB_PATH = Path(__file__).resolve().parents[2] / "trust_os.db"
-SNAPSHOT_ROOT = Path(__file__).resolve().parents[2] / "backups"
+DB_PATH = Path(os.getenv("TRUST_OS_DB", str(Path(__file__).resolve().parents[2] / "trust_os.db")))
+SNAPSHOT_ROOT = Path(os.getenv("TRUST_OS_SNAPSHOT_ROOT", str(Path(__file__).resolve().parents[2] / "backups")))
 SNAPSHOT_ROOT.mkdir(parents=True, exist_ok=True)
+
+ADMIN_TOKEN = os.getenv("TRUST_OS_ADMIN_TOKEN", "")
+AGENT_TOKEN = os.getenv("TRUST_OS_AGENT_TOKEN", "")
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("TRUST_OS_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+SNAPSHOT_ROOTS = [
+    Path(root).resolve()
+    for root in os.getenv("TRUST_OS_SNAPSHOT_ROOTS", "/tmp/trust-os").split(",")
+    if root.strip()
+]
+bearer = HTTPBearer(auto_error=False)
+
+
+def require_admin(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+    if not ADMIN_TOKEN:
+        return "development"
+    token = credentials.credentials if credentials else ""
+    if not hmac.compare_digest(token, ADMIN_TOKEN):
+        raise HTTPException(status_code=401, detail="invalid admin token")
+    return "admin"
+
+
+def require_agent(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+    if not AGENT_TOKEN:
+        return "development"
+    token = credentials.credentials if credentials else ""
+    if hmac.compare_digest(token, AGENT_TOKEN) or (
+        ADMIN_TOKEN and hmac.compare_digest(token, ADMIN_TOKEN)
+    ):
+        return "agent"
+    raise HTTPException(status_code=401, detail="invalid agent token")
 
 
 def utcnow():
@@ -20,6 +55,7 @@ def utcnow():
 
 
 def db():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
@@ -80,8 +116,8 @@ init_db()
 app = FastAPI(title="TRUST OS MVP", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -120,13 +156,26 @@ class SnapshotIn(BaseModel):
     source: str
 
 
+class LoginIn(BaseModel):
+    token: str
+
+
+@app.post("/api/auth/login")
+def login(login: LoginIn):
+    if not ADMIN_TOKEN:
+        return {"authenticated": True}
+    if not hmac.compare_digest(login.token, ADMIN_TOKEN):
+        raise HTTPException(status_code=401, detail="invalid admin token")
+    return {"authenticated": True}
+
+
 @app.get("/api/health")
 def health():
     return {"status": "healthy", "service": "trust-os-mvp", "time": utcnow()}
 
 
 @app.post("/api/devices/enroll")
-def enroll(device: DeviceIn):
+def enroll(device: DeviceIn, role=Depends(require_agent)):
     conn = db()
     conn.execute(
         "INSERT OR REPLACE INTO devices VALUES (?, ?, ?, ?, ?, ?)",
@@ -139,7 +188,7 @@ def enroll(device: DeviceIn):
 
 
 @app.post("/api/events")
-def ingest_event(event: EventIn):
+def ingest_event(event: EventIn, role=Depends(require_agent)):
     conn = db()
     event_id = str(uuid.uuid4())
     conn.execute(
@@ -166,7 +215,7 @@ def ingest_event(event: EventIn):
 
 
 @app.post("/api/tools/evaluate")
-def evaluate_tool(request: ToolRequest):
+def evaluate_tool(request: ToolRequest, role=Depends(require_agent)):
     destructive = request.action in {"delete", "bulk_delete", "deploy", "export", "write"}
     sensitive = request.sensitivity in {"secret", "production"}
     outside_sandbox = not request.target.startswith("/tmp/trust-os")
@@ -204,7 +253,7 @@ def evaluate_tool(request: ToolRequest):
 
 
 @app.post("/api/approvals/{approval_id}/decision")
-def decide(approval_id: str, decision: DecisionIn):
+def decide(approval_id: str, decision: DecisionIn, role=Depends(require_admin)):
     if decision.decision not in {"approved", "denied"}:
         raise HTTPException(400, "decision must be approved or denied")
     conn = db()
@@ -227,10 +276,13 @@ def decide(approval_id: str, decision: DecisionIn):
 
 
 @app.post("/api/snapshots")
-def create_snapshot(snapshot: SnapshotIn):
+def create_snapshot(snapshot: SnapshotIn, role=Depends(require_admin)):
     source = Path(snapshot.source)
     if not source.exists():
         raise HTTPException(404, "snapshot source does not exist")
+    source = source.resolve()
+    if not any(source == root or root in source.parents for root in SNAPSHOT_ROOTS):
+        raise HTTPException(403, "snapshot source is outside the allowed recovery roots")
     snapshot_id = str(uuid.uuid4())
     destination = SNAPSHOT_ROOT / snapshot_id
     destination.mkdir(parents=True)
@@ -268,7 +320,7 @@ def create_snapshot(snapshot: SnapshotIn):
 
 
 @app.post("/api/snapshots/{snapshot_id}/restore")
-def restore_snapshot(snapshot_id: str):
+def restore_snapshot(snapshot_id: str, role=Depends(require_admin)):
     conn = db()
     row = conn.execute("SELECT * FROM snapshots WHERE id=?", (snapshot_id,)).fetchone()
     conn.close()
@@ -276,6 +328,9 @@ def restore_snapshot(snapshot_id: str):
         raise HTTPException(404, "snapshot not found")
     source = SNAPSHOT_ROOT / snapshot_id
     target = Path(row["source"])
+    target = target.resolve()
+    if not any(target == root or root in target.parents for root in SNAPSHOT_ROOTS):
+        raise HTTPException(403, "restore target is outside the allowed recovery roots")
     if not source.exists():
         raise HTTPException(404, "snapshot data missing")
     import shutil
@@ -295,7 +350,7 @@ def restore_snapshot(snapshot_id: str):
 
 
 @app.post("/api/reports/daily")
-def generate_daily_report():
+def generate_daily_report(role=Depends(require_admin)):
     conn = db()
     devices = conn.execute("SELECT * FROM devices").fetchall()
     events = conn.execute("SELECT * FROM events").fetchall()
@@ -321,7 +376,7 @@ def generate_daily_report():
 
 
 @app.get("/api/dashboard")
-def dashboard():
+def dashboard(role=Depends(require_admin)):
     conn = db()
     devices = [dict(r) for r in conn.execute("SELECT * FROM devices").fetchall()]
     events = [dict(r) for r in conn.execute(

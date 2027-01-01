@@ -2,11 +2,19 @@ services:
   api:
     build:
       context: ./backend
+    env_file:
+      - .env
     ports:
       - "8000:8000"
     volumes:
-      - ./backend/trust_os.db:/app/trust_os.db
-      - ./backend/backups:/app/backups
+      - trust-os-data:/app/data
+      - trust-os-backups:/app/backups
+      - /tmp/trust-os:/tmp/trust-os:rw
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   web:
     build:
@@ -14,4 +22,9 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+
+volumes:
+  trust-os-data:
+  trust-os-backups:

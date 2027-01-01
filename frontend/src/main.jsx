@@ -8,9 +8,14 @@ const icons = {
 };
 
 async function api(path, options = {}) {
+  const token = localStorage.getItem("trust-os-admin-token");
   const response = await fetch(path, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
   });
   if (!response.ok) throw new Error(await response.text());
   return response.json();
@@ -21,13 +26,36 @@ function App() {
   const [data, setData] = useState({ devices: [], events: [], approvals: [], snapshots: [] });
   const [notice, setNotice] = useState("");
   const [source, setSource] = useState("/tmp/trust-os/demo");
+  const [authenticated, setAuthenticated] = useState(() => Boolean(localStorage.getItem("trust-os-admin-token")));
+  const [loginToken, setLoginToken] = useState("");
+  const [loginError, setLoginError] = useState("");
 
-  const refresh = () => api("/api/dashboard").then(setData).catch(() => {});
+  const refresh = () => api("/api/dashboard").then(setData).catch((error) => {
+    if (String(error).includes("401")) setAuthenticated(false);
+  });
   useEffect(() => {
+    if (!authenticated) return;
     refresh();
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [authenticated]);
+
+  async function login(event) {
+    event.preventDefault();
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: loginToken }),
+      });
+      if (!response.ok) throw new Error("Invalid admin token");
+      localStorage.setItem("trust-os-admin-token", loginToken);
+      setLoginError("");
+      setAuthenticated(true);
+    } catch (error) {
+      setLoginError(error.message);
+    }
+  }
 
   async function decide(id, decision) {
     await api(`/api/approvals/${id}/decision`, {
@@ -73,6 +101,27 @@ function App() {
   const pages = ["Overview", "Devices", "Incidents", "Approvals", "Recovery", "Reports"];
   const pending = data.approvals.filter((item) => item.status === "pending");
   const critical = data.events.filter((item) => item.severity === "critical").length;
+
+  if (!authenticated) {
+    return (
+      <main className="login-shell">
+        <form className="login-card" onSubmit={login}>
+          <div className="brand-mark">T</div>
+          <h1>TRUST OS</h1>
+          <p>Administrator sign-in</p>
+          <input
+            type="password"
+            value={loginToken}
+            onChange={(event) => setLoginToken(event.target.value)}
+            placeholder="Admin token"
+            autoComplete="current-password"
+          />
+          {loginError && <small className="login-error">{loginError}</small>}
+          <button type="submit">Sign in</button>
+        </form>
+      </main>
+    );
+  }
 
   return (
     <div className="shell">

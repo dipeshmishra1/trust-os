@@ -7,11 +7,14 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 
-def post(base_url: str, path: str, payload: dict):
+def post(base_url: str, path: str, payload: dict, api_token: str = ""):
+    headers = {"Content-Type": "application/json"}
+    if api_token:
+        headers["Authorization"] = f"Bearer {api_token}"
     request = Request(
         base_url + path,
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urlopen(request, timeout=5) as response:
@@ -29,6 +32,7 @@ def main():
     parser.add_argument("--device", default=os.uname().nodename)
     parser.add_argument("--watch", default="./demo-data")
     parser.add_argument("--api", default="http://127.0.0.1:8000")
+    parser.add_argument("--api-token", default=os.getenv("TRUST_OS_AGENT_TOKEN", ""))
     parser.add_argument("--simulate-ransomware", action="store_true")
     args = parser.parse_args()
 
@@ -38,7 +42,7 @@ def main():
         "id": args.device,
         "name": f"{args.device} Linux endpoint",
         "platform": "linux",
-    })
+    }, args.api_token)
 
     previous = {}
     print(f"TRUST OS agent enrolled: {args.device}")
@@ -52,7 +56,7 @@ def main():
             "title": "Rapid mass file-change simulation detected",
             "detail": "Synthetic lab event. No real malware or real endpoint damage was used.",
             "evidence": {"changed_files": 42, "window_seconds": 10, "source": "simulation"},
-        })
+        }, args.api_token)
         print("Submitted safe ransomware-behavior simulation")
 
     while True:
@@ -73,7 +77,7 @@ def main():
                 "title": "Suspicious rapid file-change pattern",
                 "detail": f"{len(changed)} files changed during one scan interval.",
                 "evidence": {"files": changed[:20]},
-            })
+            }, args.api_token)
             previous = {path: file_digest(Path(path)) for path in previous}
         time.sleep(5)
 

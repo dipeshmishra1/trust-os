@@ -56,4 +56,12 @@ h1 { margin: 4px 0 0; font-size: 24px; letter-spacing: -.03em; }
 .source-row { display: flex; gap: 8px; padding: 14px 18px; border-bottom: 1px solid #edf1ef; } .source-row input { flex: 1; border: 1px solid #dbe5e0; border-radius: 7px; padding: 0 10px; }
 .snapshot { display: grid; grid-template-columns: 42px 1fr 90px; align-items: center; border-bottom: 1px solid #edf1ef; padding: 14px 18px; } .snapshot strong { font-size: 13px; } .snapshot p { margin: 4px 0; font-size: 11px; } .snapshot small { color: #8b9893; } .check { width: 28px; height: 28px; border-radius: 50%; background: #def1e8; color: #39775e; display: grid; place-items: center; }
 .report-card { margin: 18px; width: 280px; border: 1px solid #dfe7e3; border-radius: 9px; padding: 18px; } .report-card span { color: #5b7d70; font-size: 9px; letter-spacing: .12em; } .report-card h3 { margin: 12px 0 6px; font-size: 15px; } .report-card p { color: #7b8983; font-size: 12px; min-height: 36px; }
+.login-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at top, #eaf6f0, #f4f7f5 55%); }
+.login-card { width: min(360px, 100%); background: white; border: 1px solid #dde5e1; border-radius: 14px; padding: 32px; display: grid; justify-items: center; box-shadow: 0 18px 50px rgba(31, 70, 56, .10); }
+.login-card .brand-mark { margin-bottom: 10px; }
+.login-card h1 { margin: 4px 0; }
+.login-card p { color: #718078; margin: 4px 0 20px; font-size: 13px; }
+.login-card input { width: 100%; height: 44px; border: 1px solid #dbe5e0; border-radius: 8px; padding: 0 12px; }
+.login-card button { width: 100%; height: 44px; margin-top: 12px; border: 0; border-radius: 8px; background: #1e5a49; color: white; font-weight: 700; cursor: pointer; }
+.login-error { width: 100%; color: #a44f48; margin-top: 8px; }
 @media (max-width: 900px) { .shell { grid-template-columns: 74px 1fr; } aside { padding-inline: 9px; } .brand div:last-child, nav button:not(.active) { font-size: 0; } nav button { justify-content: center; } nav button b { position: absolute; margin-left: 30px; margin-top: -28px; } .brand { justify-content: center; padding-inline: 0; } .profile div:last-child, .settings { font-size: 0; } .profile { justify-content: center; } .stats { grid-template-columns: repeat(2,1fr); } .grid { grid-template-columns: 1fr; } }
