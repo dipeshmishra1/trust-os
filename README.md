@@ -3,13 +3,19 @@
 TRUST OS is a Linux endpoint telemetry, AI action governance, incident, recovery,
 and daily reporting control plane.
 
+## Website and download
+
+Visit [the TRUST OS website](https://dipeshmishra1.github.io/trust-os/) and
+choose **Download .zip** to get the latest curated source package. TRUST OS is
+self-hosted; the website is informational and does not provide a hosted console.
+
 ## Install for one host
 
 Requirements: Linux, Docker Engine, the Docker Compose v2 plugin, Python 3, and
-`curl`. Clone this repository to the host and run:
+`curl`. Download the ZIP from the website, copy it to the Linux host, and run:
 
 ```bash
-sudo git clone https://github.com/dipeshmishra1/trust-os.git /opt/trust-os
+sudo unzip trust-os-source.zip -d /opt
 cd /opt/trust-os
 sudo ./scripts/install.sh
 ```
@@ -17,8 +23,8 @@ sudo ./scripts/install.sh
 The default install binds the web UI to `127.0.0.1:8080`; it is not exposed to
 the public internet. The installer generates a unique admin token, stores it
 with mode `0600` in `.env`, and prints it once. Open
-`http://127.0.0.1:8080` on the host and sign in with that token. Keep `.env`
-private; it contains the admin credential.
+`http://127.0.0.1:8080/#/app` on the host and sign in with that token. Keep
+`.env` private; it contains the admin credential.
 
 ### Optional public HTTPS access
 
@@ -30,7 +36,8 @@ sudo ./scripts/install.sh --public
 ```
 
 Caddy obtains and renews TLS certificates. The UI remains available through
-the local port too. Do not expose port 8080 directly to the internet.
+the local port too. Open `https://<your-domain>/#/app` for the console. Do not
+expose port 8080 directly to the internet.
 
 ## Enroll an endpoint agent
 
@@ -82,14 +89,14 @@ copy the resulting `exports/` archive to separate secure storage:
 sudo ./scripts/backup.sh
 ```
 
-Keep backups protected: they may contain monitored-file snapshots. Update from
-the cloned repository with:
+Keep backups protected: they may contain monitored-file snapshots. The update
+script makes a backup, fetches the latest published package, and rebuilds the
+containers while preserving your data volumes:
 
 ```bash
 sudo ./scripts/update.sh
 ```
 
-The update script makes a backup first and preserves Docker data volumes.
 Uninstalling without deleting data stops and removes containers:
 `sudo ./scripts/uninstall.sh`. To permanently delete the database, snapshots, and
 TLS volumes, use `sudo ./scripts/uninstall.sh --purge` and confirm the prompt.

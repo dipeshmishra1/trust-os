@@ -322,88 +322,127 @@ function Empty({ text }) { return <div className="empty"><div>◇</div><p>{text}
 function Table({ headers, children }) { return <div className="table-wrap"><table><thead><tr>{headers.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>; }
 
 function LandingPage() {
-  const pilotUrl = "https://github.com/dipeshmishra1/trust-os/issues/new?title=TRUST%20OS%20pilot%20access";
   const repoUrl = "https://github.com/dipeshmishra1/trust-os";
+  const downloadUrl = "https://dipeshmishra1.github.io/trust-os/downloads/trust-os-source.zip";
+  const isHostedMarketingSite = window.location.hostname === "dipeshmishra1.github.io";
   return (
     <main className="landing">
       <nav className="landing-nav" aria-label="Primary navigation">
-        <a className="landing-brand" href="/trust-os/" aria-label="TRUST OS home">
+        <a className="landing-brand" href="#top" aria-label="TRUST OS home">
           <span className="brand-mark">T</span>
           <strong>TRUST OS</strong>
         </a>
         <div>
-          <a href="#features">Features</a>
+          <a href="#capabilities">Capabilities</a>
+          <a href="#how-it-works">How it works</a>
           <a href="#security">Security</a>
-          <a className="landing-nav-cta" href={pilotUrl} target="_blank" rel="noreferrer">Request pilot</a>
+          {!isHostedMarketingSite && <a href="/#/app">Open console</a>}
+          <a className="landing-nav-cta" href={downloadUrl}>Download .zip <span>↓</span></a>
         </div>
       </nav>
 
-      <section className="landing-hero">
+      <section className="landing-hero" id="top">
         <div className="landing-copy">
-          <span className="landing-kicker">AI ACTION GOVERNANCE</span>
-          <h1>Give AI agents speed.<br /><em>Keep humans in control.</em></h1>
-          <p>TRUST OS governs destructive AI actions across Linux endpoints, requires approval, verifies recovery, and preserves every decision.</p>
+          <span className="landing-kicker"><i /> SELF-HOSTED SECURITY CONTROL PLANE</span>
+          <h1>Put a human<br />between <em>intent</em><br />and impact.</h1>
+          <p>TRUST OS helps teams govern sensitive AI-agent actions on Linux: review risky operations, verify recovery points, and keep an accountable record.</p>
           <div className="landing-actions">
-            <a className="primary-cta" href={pilotUrl} target="_blank" rel="noreferrer">Request early access <span>→</span></a>
-            <a className="secondary-cta" href={repoUrl} target="_blank" rel="noreferrer">Explore the product</a>
+            <a className="primary-cta" href={downloadUrl}>Download for Linux <span>↓</span></a>
+            <a className="secondary-cta" href="#capabilities">Explore capabilities <span>→</span></a>
           </div>
+          <p className="landing-requirements">Source package · Docker Engine + Compose v2 · Linux endpoints</p>
         </div>
-        <div className="product-preview" aria-label="TRUST OS control plane preview">
-          <div className="preview-topbar"><span /><span /><span /><b>TRUST OS</b></div>
-          <div className="preview-body">
-            <aside><b>T</b><span className="preview-active" /><span /><span /><span /></aside>
-            <div className="preview-content">
-              <div className="preview-heading"><div><small>CONTROL PLANE</small><strong>Overview</strong></div><span>● SYSTEM LIVE</span></div>
-              <div className="preview-stats">
-                <div><small>Devices</small><strong>24</strong><span>22 online</span></div>
-                <div><small>Incidents</small><strong>7</strong><span>2 critical</span></div>
-                <div><small>Approvals</small><strong>3</strong><span>pending review</span></div>
-                <div><small>Snapshots</small><strong>18</strong><span>verified</span></div>
-              </div>
-              <div className="preview-panels">
-                <div><b>Security timeline</b><p><i />Rapid file-change pattern detected</p><p><i />New endpoint enrolled</p><p><i />Snapshot integrity verified</p></div>
-                <div><b>Approval queue</b><p><i />filesystem:delete <button>Approve</button></p><p><i />agent:deploy <button>Approve</button></p></div>
-              </div>
-            </div>
+        <div className="action-map" aria-label="Illustration of the TRUST OS approval flow">
+          <div className="map-topline"><span>THE CONTROL BOUNDARY</span><span>01 — 04</span></div>
+          <div className="map-step">
+            <span className="map-index">01</span>
+            <div><strong>Agent proposes an action</strong><small>Tool · operation · target</small></div>
+            <span className="map-tag">REQUEST</span>
           </div>
+          <div className="map-connector"><span /></div>
+          <div className="map-step map-step-active">
+            <span className="map-index">02</span>
+            <div><strong>Policy checks the request</strong><small>Risk and sensitivity rules</small></div>
+            <span className="map-tag">EVALUATE</span>
+          </div>
+          <div className="map-connector"><span /></div>
+          <div className="map-step">
+            <span className="map-index">03</span>
+            <div><strong>Human reviews when required</strong><small>Approve or deny in the console</small></div>
+            <span className="map-tag">REVIEW</span>
+          </div>
+          <div className="map-connector"><span /></div>
+          <div className="map-step">
+            <span className="map-index">04</span>
+            <div><strong>Runtime enforces the decision</strong><small>One-time permit · exact target</small></div>
+            <span className="map-tag">ENFORCE</span>
+          </div>
+          <div className="map-foot"><span className="map-status" /> A decision trail is recorded at each step</div>
+          <span className="map-caption">Illustration of the documented integration flow</span>
         </div>
       </section>
 
-      <section className="landing-proof" aria-label="Core capabilities">
-        <div><strong>Linux endpoint visibility</strong><span>Heartbeat and activity telemetry</span></div>
-        <div><strong>Approval-gated actions</strong><span>One-time, target-bound permits</span></div>
-        <div><strong>Verified recovery</strong><span>Hash-checked snapshot restores</span></div>
-        <div><strong>Tamper-evident audit</strong><span>Actor, action, and decision trail</span></div>
+      <section className="landing-strip" aria-label="Deployment model">
+        <span>BUILT TO RUN IN YOUR ENVIRONMENT</span>
+        <p>Self-hosted <b>·</b> Linux agents <b>·</b> Local-first setup <b>·</b> No hosted backend required</p>
       </section>
 
-      <section id="features" className="landing-features">
-        <div className="landing-section-heading"><span>ONE CONTROL PLANE</span><h2>From risky intent to verified outcome.</h2></div>
+      <section id="capabilities" className="landing-features">
+        <div className="landing-section-heading">
+          <span>WHAT YOU CAN DO</span>
+          <h2>One place to see, review, and recover.</h2>
+          <p>TRUST OS brings together the operational controls needed to put approval and recovery into an AI-agent workflow.</p>
+        </div>
         <div className="feature-grid">
-          <article><span>01</span><h3>Detect</h3><p>Monitor Linux endpoint activity and surface rapid file-change patterns and security events.</p></article>
-          <article><span>02</span><h3>Govern</h3><p>Require human approval for destructive or sensitive AI operations before execution can proceed.</p></article>
-          <article><span>03</span><h3>Recover</h3><p>Create and restore snapshots with integrity checks and clearly scoped recovery roots.</p></article>
+          <article><span className="feature-index">01 / VISIBILITY</span><h3>Know what is connected</h3><p>Enroll Linux agents with separate credentials. Heartbeats update device presence; stale agents are marked offline.</p><span className="feature-note">DEVICE INVENTORY · HEALTH STATUS</span></article>
+          <article><span className="feature-index">02 / GOVERNANCE</span><h3>Pause sensitive actions</h3><p>Evaluate tool, action, target, and sensitivity. Destructive requests can wait for an administrator's decision.</p><span className="feature-note">HUMAN APPROVAL · EXPLICIT DENIAL</span></article>
+          <article><span className="feature-index">03 / ENFORCEMENT</span><h3>Bind approval to the request</h3><p>Issue a single-use permit for the approved agent, operation, and target. The integration helper rejects replay and mismatches.</p><span className="feature-note">ONE-TIME PERMIT · 15-MINUTE EXPIRY</span></article>
+          <article><span className="feature-index">04 / DETECTION</span><h3>Surface unusual file activity</h3><p>The Linux agent compares file hashes and reports bursts of changes as security events for review.</p><span className="feature-note">5+ CHANGES · FIVE-SECOND POLL</span></article>
+          <article><span className="feature-index">05 / RECOVERY</span><h3>Check before restoring</h3><p>Create snapshots for allowed paths, verify their SHA-256 integrity, and restore without silently deleting newer files.</p><span className="feature-note">SCOPED PATHS · INTEGRITY CHECK</span></article>
+          <article><span className="feature-index">06 / ACCOUNTABILITY</span><h3>Keep an operational record</h3><p>Review a paginated audit trail and generate daily summaries of device coverage, security events, approvals, and recovery.</p><span className="feature-note">AUDIT LOG · DAILY REPORT</span></article>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="landing-flow">
+        <div className="flow-intro"><span>HOW IT FITS</span><h2>Keep the execution path yours.</h2><p>TRUST OS is a control plane and integration layer. Your agent or tool runtime calls the policy gate and must enforce its response before running a sensitive operation.</p><a href={`${repoUrl}#guarded-runtime-integration`}>Read the integration contract <span>↗</span></a></div>
+        <div className="flow-code" aria-label="Example policy request">
+          <div className="code-bar"><span>REQUEST SHAPE</span><span>POST /api/tools/evaluate</span></div>
+          <pre><code>{`{
+  "agent": "build-agent",
+  "tool": "filesystem",
+  "action": "delete",
+  "target": "/srv/app/cache",
+  "sensitivity": "production"
+}`}</code></pre>
+          <div className="code-result"><span>DECISION</span><strong>approval_required</strong></div>
+          <p>Never execute a destructive action when approval is required. The included TrustGuard helper demonstrates permit enforcement.</p>
         </div>
       </section>
 
       <section id="security" className="landing-security">
-        <div><span>BUILT FOR TRUST</span><h2>Security constraints are the product—not an afterthought.</h2></div>
-        <ul>
-          <li>Separate, revocable agent identities</li>
-          <li>15-minute approval expiry and replay protection</li>
-          <li>Exact action and target permit enforcement</li>
-          <li>Admin-only audit and recovery operations</li>
-        </ul>
+        <div className="security-heading"><span>SECURITY & OPERATIONS</span><h2>Designed for operators who need control, not another black box.</h2></div>
+        <div className="security-list">
+          <article><span>01</span><div><strong>Run it on your own host</strong><p>Local install defaults to loopback. Optional public access uses HTTPS through Caddy.</p></div></article>
+          <article><span>02</span><div><strong>Separate credentials</strong><p>Agent tokens are individually revocable and stored as hashes; admin-only operations require authentication.</p></div></article>
+          <article><span>03</span><div><strong>Back up and move on your terms</strong><p>Export the database and snapshots, update while preserving data, or remove containers without purging volumes.</p></div></article>
+          <article><span>04</span><div><strong>Know the current limits</strong><p>Activity detection is a polling heuristic—not real-time prevention. TRUST OS does not ship with an AI model or tool runner.</p></div></article>
+        </div>
       </section>
 
-      <section className="landing-final">
-        <span>PILOT PROGRAM</span>
-        <h2>Protect the next AI action before it happens.</h2>
-        <a href={pilotUrl} target="_blank" rel="noreferrer">Request pilot access →</a>
+      <section id="download" className="landing-download">
+        <div><span>GET THE SELF-HOSTED PACKAGE</span><h2>Download the source.<br />Install it on your Linux host.</h2><p>The ZIP contains the application, Docker setup, Linux agent, and install scripts. No hosted service or account required.</p></div>
+        <div className="download-card">
+          <div className="download-card-top"><span className="download-file">ZIP</span><div><strong>TRUST OS source package</strong><small>Latest published package · ZIP archive</small></div></div>
+          <a className="primary-cta" href={downloadUrl}>Download .zip <span>↓</span></a>
+          <p>Requires Docker Engine, Compose v2, Python 3, and curl.</p>
+          <a className="download-guide" href={`${repoUrl}#install-for-one-host`}>View install and security notes <span>↗</span></a>
+        </div>
       </section>
 
       <footer className="landing-footer">
-        <a className="landing-brand" href="/trust-os/"><span className="brand-mark">T</span><strong>TRUST OS</strong></a>
-        <span>Linux endpoint security for the AI-action era.</span>
+        <a className="landing-brand" href="#top"><span className="brand-mark">T</span><strong>TRUST OS</strong></a>
+        <span>Self-hosted governance and recovery for Linux agent workflows.</span>
+        <a href={repoUrl}>Source repository ↗</a>
       </footer>
     </main>
   );

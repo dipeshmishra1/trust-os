@@ -9,3 +9,4 @@ demo-data/
 backups/
 .env
 exports/
+frontend/public/downloads/
