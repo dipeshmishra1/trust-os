@@ -3,15 +3,20 @@ import hashlib
 import hmac
 import json
 import os
+import shutil
 import secrets
 import sqlite3
+import tarfile
+import tempfile
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.background import BackgroundTask
 
 DB_PATH = Path(os.getenv("TRUST_OS_DB", str(Path(__file__).resolve().parents[2] / "trust_os.db")))
 SNAPSHOT_ROOT = Path(os.getenv("TRUST_OS_SNAPSHOT_ROOT", str(Path(__file__).resolve().parents[2] / "backups")))
@@ -642,6 +647,49 @@ def generate_daily_report(role=Depends(require_admin)):
     }
     audit("system", "report.generate", "success", {"type": "daily"})
     return report
+
+
+@app.post("/api/admin/backup")
+def export_backup(role=Depends(require_admin)):
+    temp_root = Path(tempfile.mkdtemp(prefix="trust-os-backup-"))
+    archive_path = temp_root / "trust-os-backup.tar.gz"
+    database_copy_path = temp_root / "trust-os.db"
+    try:
+        source_conn = db()
+        backup_conn = sqlite3.connect(database_copy_path)
+        try:
+            source_conn.backup(backup_conn)
+        finally:
+            backup_conn.close()
+            source_conn.close()
+
+        with tarfile.open(archive_path, "w:gz") as archive:
+            archive.add(database_copy_path, arcname="data/trust-os.db")
+            if SNAPSHOT_ROOT.exists():
+                for root, directories, files in os.walk(SNAPSHOT_ROOT, followlinks=False):
+                    root_path = Path(root)
+                    directories[:] = [
+                        name for name in directories
+                        if not (root_path / name).is_symlink()
+                    ]
+                    for name in directories:
+                        directory = root_path / name
+                        archive.add(directory, arcname=f"backups/{directory.relative_to(SNAPSHOT_ROOT)}", recursive=False)
+                    for name in files:
+                        item = root_path / name
+                        if item.is_symlink() or not item.is_file():
+                            continue
+                        archive.add(item, arcname=f"backups/{item.relative_to(SNAPSHOT_ROOT)}", recursive=False)
+        audit("admin", "backup.export", "success", {"database": True, "snapshots": True})
+        return FileResponse(
+            archive_path,
+            media_type="application/gzip",
+            filename=f"trust-os-backup-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.tar.gz",
+            background=BackgroundTask(shutil.rmtree, temp_root, ignore_errors=True),
+        )
+    except Exception:
+        shutil.rmtree(temp_root, ignore_errors=True)
+        raise
 
 
 @app.get("/api/dashboard")

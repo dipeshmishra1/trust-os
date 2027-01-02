@@ -8,3 +8,4 @@ dist/
 demo-data/
 backups/
 .env
+exports/

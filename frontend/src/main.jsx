@@ -25,7 +25,7 @@ function App() {
   const [active, setActive] = useState("Overview");
   const [data, setData] = useState({ devices: [], events: [], approvals: [], snapshots: [] });
   const [notice, setNotice] = useState("");
-  const [source, setSource] = useState("/tmp/trust-os/demo");
+  const [source, setSource] = useState("/srv/trust-os/watch");
   const [authenticated, setAuthenticated] = useState(() => Boolean(localStorage.getItem("trust-os-admin-token")));
   const [loginToken, setLoginToken] = useState("");
   const [loginError, setLoginError] = useState("");

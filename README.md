@@ -3,38 +3,100 @@
 TRUST OS is a Linux endpoint telemetry, AI action governance, incident, recovery,
 and daily reporting control plane.
 
-## Single-host deployment with HTTPS
+## Install for one host
+
+Requirements: Linux, Docker Engine, the Docker Compose v2 plugin, Python 3, and
+`curl`. Clone this repository to the host and run:
 
 ```bash
-cp .env.example .env
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-# Set TRUST_OS_ADMIN_TOKEN to the generated value and TRUST_OS_DOMAIN to a
-# domain whose DNS A/AAAA records point at this host.
-# Set TRUST_OS_ALLOWED_ORIGINS=https://<your-domain>.
-mkdir -p /tmp/trust-os/demo
-docker compose up --build -d
+sudo git clone https://github.com/dipeshmishra1/trust-os.git /opt/trust-os
+cd /opt/trust-os
+sudo ./scripts/install.sh
 ```
 
-Open `https://<your-domain>` and sign in with `TRUST_OS_ADMIN_TOKEN`. Caddy
-obtains and renews the TLS certificate; ports 80 and 443 must be reachable.
-The API and web containers are not published directly to the host.
-Open **Settings**, create a named agent, and copy its one-time token.
+The default install binds the web UI to `127.0.0.1:8080`; it is not exposed to
+the public internet. The installer generates a unique admin token, stores it
+with mode `0600` in `.env`, and prints it once. Open
+`http://127.0.0.1:8080` on the host and sign in with that token. Keep `.env`
+private; it contains the admin credential.
 
-In another terminal:
+### Optional public HTTPS access
+
+Point a DNS A/AAAA record at the host, ensure inbound ports 80 and 443 are
+reachable, then set `TRUST_OS_DOMAIN` in `.env` to that hostname and run:
+
+```bash
+sudo ./scripts/install.sh --public
+```
+
+Caddy obtains and renews TLS certificates. The UI remains available through
+the local port too. Do not expose port 8080 directly to the internet.
+
+## Enroll an endpoint agent
+
+In the UI, open **Settings**, create a named agent, and copy its one-time token.
+Run the agent on a Linux endpoint (the watched directory must exist):
 
 ```bash
 python3 agent/trust_agent.py \
   --device '<issued-agent-id>' \
-  --watch /tmp/trust-os/demo \
-  --api https://<your-domain>
+  --watch /path/to/monitor \
+  --api http://<control-host>:8080 \
+  --api-token '<issued-agent-token>'
 ```
 
-Set `TRUST_OS_AGENT_TOKEN` from a protected systemd `EnvironmentFile` or
-equivalent secret store before starting the process; avoid putting the token in
-command-line arguments. Revoke a lost token from **Settings** and issue a
-replacement. The API stores only a hash of the token.
+For unattended use, install `deploy/trust-os-agent@.service` on the endpoint as
+`/etc/systemd/system/trust-os-agent@.service`. Create the instance's protected
+environment file at `/etc/trust-os/agent-<name>.env` with
+`TRUST_OS_AGENT_ID`, `TRUST_OS_AGENT_TOKEN`, `TRUST_OS_API`, and
+`TRUST_OS_WATCH_PATH`; keep it readable only by root. For example, on the
+endpoint:
 
-## Pilot workflow
+```bash
+sudo useradd --system --home-dir /var/lib/trust-os-agent \
+  --create-home --shell /usr/sbin/nologin trust-os-agent
+sudo install -d -m 0750 /etc/trust-os
+sudo install -m 0644 /opt/trust-os/deploy/trust-os-agent@.service \
+  /etc/systemd/system/trust-os-agent@.service
+sudo tee /etc/trust-os/agent-my-host.env >/dev/null <<'EOF'
+TRUST_OS_AGENT_ID=<issued-agent-id>
+TRUST_OS_AGENT_TOKEN=<issued-agent-token>
+TRUST_OS_API=https://<your-domain>
+TRUST_OS_WATCH_PATH=/path/to/monitor
+EOF
+sudo chmod 0600 /etc/trust-os/agent-my-host.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now trust-os-agent@my-host
+```
+
+Ensure the watched folder exists and is readable by `trust-os-agent`. Revoke a
+lost token from **Settings** and issue a replacement. The API stores only a
+hash of each agent token.
+
+## Backups, updates, and uninstall
+
+Backups contain the SQLite database and snapshot archives. Run regularly and
+copy the resulting `exports/` archive to separate secure storage:
+
+```bash
+sudo ./scripts/backup.sh
+```
+
+Keep backups protected: they may contain monitored-file snapshots. Update from
+the cloned repository with:
+
+```bash
+sudo ./scripts/update.sh
+```
+
+The update script makes a backup first and preserves Docker data volumes.
+Uninstalling without deleting data stops and removes containers:
+`sudo ./scripts/uninstall.sh`. To permanently delete the database, snapshots, and
+TLS volumes, use `sudo ./scripts/uninstall.sh --purge` and confirm the prompt.
+Neither option deletes `.env` or exported backups; remove those separately
+after storing anything you need.
+
+## Operating notes
 
 1. Enrol Linux agents with separate credentials.
 2. Agent heartbeats keep device presence current; devices without a heartbeat
@@ -52,7 +114,7 @@ created, modified, or deleted in one scan. This is a useful pilot heuristic, not
 real-time prevention or a substitute for an endpoint security suite; tune and
 validate it against normal workloads before relying on alerts.
 
-Backend:
+## Development
 
 ```bash
 python3 -m venv .venv

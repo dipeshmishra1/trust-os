@@ -1,4 +1,7 @@
 import os
+import io
+import sqlite3
+import tarfile
 import pytest
 import uuid
 
@@ -99,6 +102,38 @@ def test_dashboard_audit_count_is_not_limited_to_latest_page():
 
     dashboard = client.get("/api/dashboard", headers=admin_headers)
     assert dashboard.json()["audit_count"] == expected
+
+
+def test_admin_backup_exports_consistent_database_archive(tmp_path, monkeypatch):
+    assert client.post("/api/admin/backup").status_code == 401
+    snapshot_root = tmp_path / "snapshots"
+    snapshot_root.mkdir()
+    (snapshot_root / "saved.txt").write_text("snapshot data")
+    (snapshot_root / "linked.txt").symlink_to(snapshot_root / "saved.txt")
+    monkeypatch.setattr(api_module, "SNAPSHOT_ROOT", snapshot_root)
+
+    response = client.post("/api/admin/backup", headers=admin_headers)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/gzip"
+
+    with tarfile.open(fileobj=io.BytesIO(response.content), mode="r:gz") as archive:
+        assert "data/trust-os.db" in archive.getnames()
+        assert "backups/saved.txt" in archive.getnames()
+        assert "backups/linked.txt" not in archive.getnames()
+        db_file = archive.extractfile("data/trust-os.db")
+        assert db_file is not None
+        backup_path = api_module.DB_PATH.parent / f"backup-test-{uuid.uuid4()}.db"
+        backup_path.write_bytes(db_file.read())
+
+    try:
+        conn = sqlite3.connect(backup_path)
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='audit'"
+        ).fetchone()
+        conn.close()
+    finally:
+        backup_path.unlink(missing_ok=True)
 
 
 def test_admin_can_access_dashboard():
