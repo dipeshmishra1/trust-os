@@ -325,7 +325,6 @@ function Table({ headers, children }) { return <div className="table-wrap"><tabl
 function LandingPage() {
   const repoUrl = "https://github.com/dipeshmishra1/trust-os";
   const downloadUrl = "https://github.com/dipeshmishra1/trust-os/archive/refs/heads/main.zip";
-  const isHostedMarketingSite = window.location.hostname === "dipeshmishra1.github.io";
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <main className="landing">
@@ -334,76 +333,75 @@ function LandingPage() {
           <svg viewBox="0 0 48 54" aria-hidden="true"><path d="M24 2 44 10v15c0 13-8.2 21.2-20 27C12.2 46.2 4 38 4 25V10L24 2Z" fill="none" stroke="currentColor" strokeWidth="4"/><path d="M13 19h22M24 15v25M17 20l7 8 7-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg>
           <span>TRUST <b>OS</b></span>
         </a>
-        <button className="reference-nav-toggle" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><i /><i /></button>
-        <nav className={`reference-nav ${menuOpen ? "open" : ""}`}>
-          <a className="selected" href="#home" onClick={() => setMenuOpen(false)}>Home</a>
+        <button className="reference-nav-toggle" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><i /><i /></button>
+        <nav className={`reference-nav ${menuOpen ? "open" : ""}`} aria-label="Primary navigation">
+          <a className="selected" href="#home" aria-current="page" onClick={() => setMenuOpen(false)}>Home</a>
           <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
           <a href="#solutions" onClick={() => setMenuOpen(false)}>Solutions <span>⌄</span></a>
           <a href="#platform" onClick={() => setMenuOpen(false)}>Platform</a>
           <a href="#resources" onClick={() => setMenuOpen(false)}>Resources <span>⌄</span></a>
           <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
         </nav>
-        <a className="reference-header-cta" href="#features">Explore TRUST OS <span>→</span></a>
+        <a className="reference-header-cta" href={downloadUrl}>Download .zip <span>↓</span></a>
       </header>
 
       <section className="reference-hero" id="home">
         <div className="reference-hero-content">
-          <div className="reference-pill"><i /> AI-NATIVE DIGITAL TRUST PLATFORM</div>
+          <div className="reference-pill"><i /> SELF-HOSTED LINUX SECURITY CONTROL PLANE</div>
           <h1>TRUST <span>OS</span></h1>
           <h2>Secure. Control. Trust.</h2>
-          <p>The next-generation digital trust platform designed to give you clarity, control and confidence across your digital world.</p>
+          <p>Monitor Linux endpoints, review sensitive agent actions, verify recovery snapshots, and keep an accountable activity record—all on infrastructure you control.</p>
           <div className="reference-hero-buttons">
             <a className="reference-primary" href="#features">Explore Features <span>→</span></a>
-            {!isHostedMarketingSite
-              ? <a className="reference-secondary" href="/#/app"><span className="reference-play">▶</span> Discover the platform</a>
-              : <a className="reference-secondary" href="#platform"><span className="reference-play">▶</span> Discover the platform</a>}
+            <a className="reference-secondary" href={`${repoUrl}#install-for-one-host`}><span className="reference-play">↗</span> Read the install guide</a>
           </div>
           <div className="reference-trust-points">
-            <div><span className="reference-mini-shield">✓</span><p><b>Security by design</b><small>Built around trust</small></p></div>
-            <div><span className="reference-globe-icon">◎</span><p><b>Connected ecosystem</b><small>One unified view</small></p></div>
-            <div><span className="reference-bolt">ϟ</span><p><b>Zero-trust thinking</b><small>Verify every action</small></p></div>
+            <div><span className="reference-mini-shield">✓</span><p><b>Self-hosted</b><small>Runs on your host</small></p></div>
+            <div><span className="reference-globe-icon">◎</span><p><b>Linux endpoints</b><small>Agent health &amp; telemetry</small></p></div>
+            <div><span className="reference-bolt">ϟ</span><p><b>Human approvals</b><small>Review sensitive actions</small></p></div>
           </div>
         </div>
-        <div className="reference-hero-visual"><img src="/assets/trust-shield-globe.jpg" alt="Glowing TRUST OS shield floating above a connected digital globe" /></div>
+        <div className="reference-hero-visual"><img src={`${import.meta.env.BASE_URL}assets/trust-shield-globe.jpg`} alt="Illustrative TRUST OS shield above a connected digital globe" /></div>
       </section>
 
       <section className="reference-feature-row" id="features">
-        <a className="reference-feature-card" href="#platform"><span className="reference-feature-icon">▦</span><div><h3>AI-Powered Protection</h3><p>Understand and respond to digital risks with intelligent assistance.</p></div><span className="reference-arrow">→</span></a>
-        <a className="reference-feature-card" href="#solutions"><span className="reference-feature-icon">♙</span><div><h3>Complete Control</h3><p>Manage access, permissions and actions with clarity.</p></div><span className="reference-arrow">→</span></a>
-        <a className="reference-feature-card" href="#platform"><span className="reference-feature-icon">✣</span><div><h3>Cross-Platform Security</h3><p>Bring people, devices and applications into one view.</p></div><span className="reference-arrow">→</span></a>
-        <a className="reference-feature-card" href="#platform"><span className="reference-feature-icon">ϟ</span><div><h3>Real-Time Awareness</h3><p>See important activity and understand what needs attention.</p></div><span className="reference-arrow">→</span></a>
+        <a className="reference-feature-card" href="#solutions"><span className="reference-feature-icon">▦</span><div><h3>Linux Endpoint Visibility</h3><p>Track enrolled agents, heartbeat status, and watched-folder activity.</p></div><span className="reference-arrow">→</span></a>
+        <a className="reference-feature-card" href="#solutions"><span className="reference-feature-icon">♙</span><div><h3>Human-Controlled Actions</h3><p>Evaluate requests and require approval for sensitive operations.</p></div><span className="reference-arrow">→</span></a>
+        <a className="reference-feature-card" href="#solutions"><span className="reference-feature-icon">✣</span><div><h3>Verified Recovery</h3><p>Create SHA-256 verified snapshots and restore allowed paths.</p></div><span className="reference-arrow">→</span></a>
+        <a className="reference-feature-card" href="#solutions"><span className="reference-feature-icon">ϟ</span><div><h3>Audit &amp; Reporting</h3><p>Review decisions, incidents, and daily security summaries.</p></div><span className="reference-arrow">→</span></a>
       </section>
 
       <section className="reference-ecosystem" id="platform">
-        <div className="reference-dashboard-frame"><img src="/assets/dashboard-preview.jpg" alt="Conceptual TRUST OS security dashboard preview" /></div>
+        <div className="reference-dashboard-frame"><img src={`${import.meta.env.BASE_URL}assets/dashboard-preview.jpg`} alt="Illustrative TRUST OS dashboard concept; not live monitoring data" /><p>Illustrative dashboard concept—not live monitoring data.</p></div>
         <div className="reference-ecosystem-copy">
-          <div className="reference-kicker">BUILT FOR A SAFER DIGITAL TOMORROW</div>
-          <h2>More Than Security —<br />A Trusted Digital Ecosystem</h2>
-          <p>TRUST OS goes beyond traditional security tools. It is a connected approach to digital trust, designed around visibility, control and accountability.</p>
-          <a className="reference-outline-link" href="#solutions">Explore the ecosystem <span>→</span></a>
+          <div className="reference-kicker">CONTROL THAT RUNS IN YOUR ENVIRONMENT</div>
+          <h2>Linux telemetry.<br />Human decisions.<br />Verified recovery.</h2>
+          <p>TRUST OS is a self-hosted control plane for Linux agents. It records endpoint activity, gates sensitive actions for review, and verifies snapshots before restore.</p>
+          <a className="reference-outline-link" href={`${repoUrl}#guarded-runtime-integration`}>Read the integration guide <span>→</span></a>
         </div>
       </section>
 
       <section className="reference-modules" id="solutions">
-        <div className="reference-section-intro"><div className="reference-kicker">INSIDE TRUST OS</div><h2>One platform. <span>Six connected layers.</span></h2><p>A unified foundation for understanding and governing digital activity.</p></div>
+        <div className="reference-section-intro"><div className="reference-kicker">WHAT TRUST OS DOES TODAY</div><h2>A focused platform. <span>Six practical controls.</span></h2><p>Built around the operational safeguards in the current Linux pilot.</p></div>
         <div className="reference-module-grid">
-          <article><small>01 / MAP</small><div className="reference-module-symbol">◎</div><h3>Trust Graph</h3><p>Connect identities, devices, applications, services and data in one relationship view.</p></article>
-          <article><small>02 / UNDERSTAND</small><div className="reference-module-symbol">⌁</div><h3>Intent &amp; Risk Engine</h3><p>Understand the purpose and potential impact behind requested actions.</p></article>
-          <article><small>03 / GOVERN</small><div className="reference-module-symbol">◈</div><h3>Policy &amp; Enforcement</h3><p>Define how actions are allowed, denied, observed or escalated for approval.</p></article>
-          <article><small>04 / PROVE</small><div className="reference-module-symbol">⌗</div><h3>Evidence Ledger</h3><p>Keep a clear record of important decisions, approvals and activity.</p></article>
-          <article><small>05 / RECOVER</small><div className="reference-module-symbol">↶</div><h3>Recovery &amp; Continuity</h3><p>Support controlled recovery with history and verifiable restore points.</p></article>
-          <article><small>06 / ASSIST</small><div className="reference-module-symbol">✳</div><h3>AI Trust Assistant</h3><p>Make security context easier to understand while keeping humans in control.</p></article>
+          <article><small>01 / ENROLL</small><div className="reference-module-symbol">◎</div><h3>Agent credentials</h3><p>Issue separate, revocable credentials for each Linux endpoint agent.</p></article>
+          <article><small>02 / MONITOR</small><div className="reference-module-symbol">⌁</div><h3>Endpoint telemetry</h3><p>Track agent heartbeats and poll watched folders for bursts of file changes.</p></article>
+          <article><small>03 / EVALUATE</small><div className="reference-module-symbol">◈</div><h3>Action policy gate</h3><p>Evaluate tool, action, target, and sensitivity before an operation proceeds.</p></article>
+          <article><small>04 / APPROVE</small><div className="reference-module-symbol">⌗</div><h3>Human approvals</h3><p>Require explicit review and issue a one-time permit for approved requests.</p></article>
+          <article><small>05 / RECOVER</small><div className="reference-module-symbol">↶</div><h3>Verified snapshots</h3><p>Check snapshot integrity before restoring files to allowed paths.</p></article>
+          <article><small>06 / REPORT</small><div className="reference-module-symbol">✳</div><h3>Audit &amp; summaries</h3><p>Review a paginated activity trail and generate daily security reports.</p></article>
         </div>
       </section>
 
       <section className="reference-about" id="about">
-        <div><div className="reference-kicker">THE TRUST OS APPROACH</div><h2>More visibility.<br /><span>More control.</span><br />More trust.</h2></div>
-        <p>Digital trust should not be an afterthought. TRUST OS is being shaped as a practical control layer that helps people and organisations understand what is happening, decide what should happen, and keep a record of why.</p>
+        <div><div className="reference-kicker">SCOPE &amp; OPERATING MODEL</div><h2>Self-hosted.<br /><span>Human-governed.</span><br />Linux-first.</h2></div>
+        <p>TRUST OS is an early self-hosted control-plane pilot—not an endpoint security suite or autonomous AI agent. File-change alerts are based on polling heuristics, and your agent runtime must enforce every approval decision.</p>
       </section>
 
       <footer className="reference-footer" id="resources">
         <a className="reference-brand" href="#home"><svg viewBox="0 0 48 54" aria-hidden="true"><path d="M24 2 44 10v15c0 13-8.2 21.2-20 27C12.2 46.2 4 38 4 25V10L24 2Z" fill="none" stroke="currentColor" strokeWidth="4"/><path d="M13 19h22M24 15v25M17 20l7 8 7-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg><span>TRUST <b>OS</b></span></a>
-        <p>© 2027 TRUST OS. Secure. Control. Trust.</p>
+        <p>© {new Date().getFullYear()} TRUST OS · Linux-first, self-hosted security controls.</p>
+        <a href={`${repoUrl}#install-for-one-host`}>Source &amp; install guide ↗</a>
         <a href="#home">Back to top ↑</a>
       </footer>
     </main>
