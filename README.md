@@ -6,19 +6,25 @@ and daily reporting control plane.
 ## Website and download
 
 Visit [the TRUST OS website](https://dipeshmishra1.github.io/trust-os/) and
-choose **Download .zip** to get the latest curated source package. TRUST OS is
-self-hosted; the website is informational and does not provide a hosted console.
+choose **Download .zip** for the latest source archive. TRUST OS is self-hosted;
+the website is informational and does not provide a hosted console.
 
 ## Install for one host
 
-Requirements: Linux, Docker Engine, the Docker Compose v2 plugin, Python 3, and
-`curl`. Download the ZIP from the website, copy it to the Linux host, and run:
+Requirements: Linux, Git, Docker Engine, the Docker Compose v2 plugin, Python 3,
+and `curl`. The recommended install uses a shallow clone so the update helper
+can pull new versions:
 
 ```bash
-sudo unzip trust-os-source.zip -d /opt
+sudo git clone --depth 1 https://github.com/dipeshmishra1/trust-os.git /opt/trust-os
 cd /opt/trust-os
 sudo ./scripts/install.sh
 ```
+
+You can also download the ZIP from the website, extract it under `/opt`, and
+run `sudo ./scripts/install.sh` from the extracted `trust-os-main` directory.
+The updater retrieves the latest public GitHub source archive when Git metadata
+is not present.
 
 The default install binds the web UI to `127.0.0.1:8080`; it is not exposed to
 the public internet. The installer generates a unique admin token, stores it

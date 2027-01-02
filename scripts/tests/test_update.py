@@ -14,7 +14,8 @@ def write_zip_file(archive, name, content, mode=0o644):
     archive.writestr(info, content)
 
 
-def test_install_archive_updates_code_and_preserves_local_state(tmp_path):
+@pytest.mark.parametrize("archive_root", ["trust-os", "trust-os-main"])
+def test_install_archive_updates_code_and_preserves_local_state(tmp_path, archive_root):
     archive_path = tmp_path / "source.zip"
     install_root = tmp_path / "install"
     install_root.mkdir()
@@ -25,11 +26,11 @@ def test_install_archive_updates_code_and_preserves_local_state(tmp_path):
     (install_root / "exports/backup.tar.gz").write_text("backup data")
 
     with ZipFile(archive_path, "w") as archive:
-        write_zip_file(archive, "trust-os/docker-compose.yml", "updated")
-        write_zip_file(archive, "trust-os/.env", "must not replace")
-        write_zip_file(archive, "trust-os/watch/keep.txt", "must not replace")
-        write_zip_file(archive, "trust-os/exports/backup.tar.gz", "must not replace")
-        write_zip_file(archive, "trust-os/scripts/install.sh", "echo install", 0o755)
+        write_zip_file(archive, f"{archive_root}/docker-compose.yml", "updated")
+        write_zip_file(archive, f"{archive_root}/.env", "must not replace")
+        write_zip_file(archive, f"{archive_root}/watch/keep.txt", "must not replace")
+        write_zip_file(archive, f"{archive_root}/exports/backup.tar.gz", "must not replace")
+        write_zip_file(archive, f"{archive_root}/scripts/install.sh", "echo install", 0o755)
 
     written = install_archive(archive_path, install_root)
 
@@ -52,7 +53,7 @@ def test_install_archive_rejects_unsafe_paths_before_writing(tmp_path, unsafe_na
         write_zip_file(archive, "trust-os/docker-compose.yml", "malicious update")
         write_zip_file(archive, unsafe_name, "outside")
 
-    with pytest.raises(ValueError, match="unsafe path|unexpected root"):
+    with pytest.raises(ValueError, match="unsafe path|unexpected root|exactly one root"):
         install_archive(archive_path, install_root)
 
     assert (install_root / "docker-compose.yml").read_text() == "existing"

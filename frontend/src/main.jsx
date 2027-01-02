@@ -183,7 +183,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className="profile"><div className="avatar">DM</div><div><strong>Dipesh Mishra</strong><span>Administrator</span></div></div>
+        <div className="profile"><div className="avatar">A</div><div><strong>Workspace admin</strong><span>Administrator</span></div></div>
       </aside>
       <main>
         <header>
@@ -323,7 +323,7 @@ function Table({ headers, children }) { return <div className="table-wrap"><tabl
 
 function LandingPage() {
   const repoUrl = "https://github.com/dipeshmishra1/trust-os";
-  const downloadUrl = "https://dipeshmishra1.github.io/trust-os/downloads/trust-os-source.zip";
+  const downloadUrl = "https://github.com/dipeshmishra1/trust-os/archive/refs/heads/main.zip";
   const isHostedMarketingSite = window.location.hostname === "dipeshmishra1.github.io";
   return (
     <main className="landing">
@@ -432,7 +432,7 @@ function LandingPage() {
       <section id="download" className="landing-download">
         <div><span>GET THE SELF-HOSTED PACKAGE</span><h2>Download the source.<br />Install it on your Linux host.</h2><p>The ZIP contains the application, Docker setup, Linux agent, and install scripts. No hosted service or account required.</p></div>
         <div className="download-card">
-          <div className="download-card-top"><span className="download-file">ZIP</span><div><strong>TRUST OS source package</strong><small>Latest published package · ZIP archive</small></div></div>
+          <div className="download-card-top"><span className="download-file">ZIP</span><div><strong>TRUST OS source package</strong><small>Latest source from GitHub · ZIP archive</small></div></div>
           <a className="primary-cta" href={downloadUrl}>Download .zip <span>↓</span></a>
           <p>Requires Docker Engine, Compose v2, Python 3, and curl.</p>
           <a className="download-guide" href={`${repoUrl}#install-for-one-host`}>View install and security notes <span>↗</span></a>

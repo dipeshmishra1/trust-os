@@ -11,7 +11,7 @@ if git -C "$ROOT_DIR" rev-parse --show-toplevel >/dev/null 2>&1 \
 else
   python3 "$ROOT_DIR/scripts/update.py" \
     --root "$ROOT_DIR" \
-    --url "https://dipeshmishra1.github.io/trust-os/downloads/trust-os-source.zip"
+    --url "https://github.com/dipeshmishra1/trust-os/archive/refs/heads/main.zip"
 fi
 
 if docker compose ps --services --filter status=running | grep -qx proxy; then

@@ -10,7 +10,6 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
-ARCHIVE_ROOT = "trust-os"
 PRESERVED_ROOTS = {".env", ".git", "watch", "exports"}
 PRESERVED_PATHS = {"frontend/public/downloads"}
 
@@ -41,7 +40,15 @@ def install_archive(archive_path: Path, root: Path) -> int:
         members = archive.infolist()
         if sum(item.file_size for item in members) > MAX_ARCHIVE_BYTES:
             raise ValueError("update archive expands beyond the size limit")
-        if not any(item.filename == f"{ARCHIVE_ROOT}/docker-compose.yml" for item in members):
+        roots = {
+            PurePosixPath(item.filename).parts[0]
+            for item in members
+            if PurePosixPath(item.filename).parts
+        }
+        if len(roots) != 1:
+            raise ValueError("update archive must contain exactly one root directory")
+        archive_root = roots.pop()
+        if not any(item.filename == f"{archive_root}/docker-compose.yml" for item in members):
             raise ValueError("update archive does not contain a TRUST OS installation")
 
         planned = []
@@ -49,7 +56,7 @@ def install_archive(archive_path: Path, root: Path) -> int:
             archive_pathname = PurePosixPath(item.filename)
             if archive_pathname.is_absolute() or ".." in archive_pathname.parts:
                 raise ValueError("update archive contains an unsafe path")
-            if not archive_pathname.parts or archive_pathname.parts[0] != ARCHIVE_ROOT:
+            if not archive_pathname.parts or archive_pathname.parts[0] != archive_root:
                 raise ValueError("update archive contains an unexpected root path")
             relative = Path(*archive_pathname.parts[1:])
             if not relative.parts:
