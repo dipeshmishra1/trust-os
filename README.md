@@ -8,6 +8,7 @@ and daily reporting control plane.
 Visit [the TRUST OS website](https://dipeshmishra1.github.io/trust-os/) and
 choose **Download .zip** for the latest source archive. TRUST OS is self-hosted;
 the website is informational and does not provide a hosted console.
+The homepage dashboard preview is an illustration, not live monitoring data.
 
 ## Install for one host
 
