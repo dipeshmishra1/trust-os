@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
+import "./landing.css";
 
 const icons = {
   overview: "⌂", devices: "▦", incidents: "△", approvals: "✓",
@@ -325,124 +326,85 @@ function LandingPage() {
   const repoUrl = "https://github.com/dipeshmishra1/trust-os";
   const downloadUrl = "https://github.com/dipeshmishra1/trust-os/archive/refs/heads/main.zip";
   const isHostedMarketingSite = window.location.hostname === "dipeshmishra1.github.io";
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <main className="landing">
-      <nav className="landing-nav" aria-label="Primary navigation">
-        <a className="landing-brand" href="#top" aria-label="TRUST OS home">
-          <span className="brand-mark">T</span>
-          <strong>TRUST OS</strong>
+      <header className="reference-topbar">
+        <a className="reference-brand" href="#home" aria-label="TRUST OS home">
+          <svg viewBox="0 0 48 54" aria-hidden="true"><path d="M24 2 44 10v15c0 13-8.2 21.2-20 27C12.2 46.2 4 38 4 25V10L24 2Z" fill="none" stroke="currentColor" strokeWidth="4"/><path d="M13 19h22M24 15v25M17 20l7 8 7-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          <span>TRUST <b>OS</b></span>
         </a>
-        <div>
-          <a href="#capabilities">Capabilities</a>
-          <a href="#how-it-works">How it works</a>
-          <a href="#security">Security</a>
-          {!isHostedMarketingSite && <a href="/#/app">Open console</a>}
-          <a className="landing-nav-cta" href={downloadUrl}>Download .zip <span>↓</span></a>
-        </div>
-      </nav>
+        <button className="reference-nav-toggle" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><i /><i /></button>
+        <nav className={`reference-nav ${menuOpen ? "open" : ""}`}>
+          <a className="selected" href="#home" onClick={() => setMenuOpen(false)}>Home</a>
+          <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
+          <a href="#solutions" onClick={() => setMenuOpen(false)}>Solutions <span>⌄</span></a>
+          <a href="#platform" onClick={() => setMenuOpen(false)}>Platform</a>
+          <a href="#resources" onClick={() => setMenuOpen(false)}>Resources <span>⌄</span></a>
+          <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
+        </nav>
+        <a className="reference-header-cta" href="#features">Explore TRUST OS <span>→</span></a>
+      </header>
 
-      <section className="landing-hero" id="top">
-        <div className="landing-copy">
-          <span className="landing-kicker"><i /> SELF-HOSTED SECURITY CONTROL PLANE</span>
-          <h1>Put a human<br />between <em>intent</em><br />and impact.</h1>
-          <p>TRUST OS helps teams govern sensitive AI-agent actions on Linux: review risky operations, verify recovery points, and keep an accountable record.</p>
-          <div className="landing-actions">
-            <a className="primary-cta" href={downloadUrl}>Download for Linux <span>↓</span></a>
-            <a className="secondary-cta" href="#capabilities">Explore capabilities <span>→</span></a>
+      <section className="reference-hero" id="home">
+        <div className="reference-hero-content">
+          <div className="reference-pill"><i /> AI-NATIVE DIGITAL TRUST PLATFORM</div>
+          <h1>TRUST <span>OS</span></h1>
+          <h2>Secure. Control. Trust.</h2>
+          <p>The next-generation digital trust platform designed to give you clarity, control and confidence across your digital world.</p>
+          <div className="reference-hero-buttons">
+            <a className="reference-primary" href="#features">Explore Features <span>→</span></a>
+            {!isHostedMarketingSite
+              ? <a className="reference-secondary" href="/#/app"><span className="reference-play">▶</span> Discover the platform</a>
+              : <a className="reference-secondary" href="#platform"><span className="reference-play">▶</span> Discover the platform</a>}
           </div>
-          <p className="landing-requirements">Source package · Docker Engine + Compose v2 · Linux endpoints</p>
-        </div>
-        <div className="action-map" aria-label="Illustration of the TRUST OS approval flow">
-          <div className="map-topline"><span>THE CONTROL BOUNDARY</span><span>01 — 04</span></div>
-          <div className="map-step">
-            <span className="map-index">01</span>
-            <div><strong>Agent proposes an action</strong><small>Tool · operation · target</small></div>
-            <span className="map-tag">REQUEST</span>
+          <div className="reference-trust-points">
+            <div><span className="reference-mini-shield">✓</span><p><b>Security by design</b><small>Built around trust</small></p></div>
+            <div><span className="reference-globe-icon">◎</span><p><b>Connected ecosystem</b><small>One unified view</small></p></div>
+            <div><span className="reference-bolt">ϟ</span><p><b>Zero-trust thinking</b><small>Verify every action</small></p></div>
           </div>
-          <div className="map-connector"><span /></div>
-          <div className="map-step map-step-active">
-            <span className="map-index">02</span>
-            <div><strong>Policy checks the request</strong><small>Risk and sensitivity rules</small></div>
-            <span className="map-tag">EVALUATE</span>
-          </div>
-          <div className="map-connector"><span /></div>
-          <div className="map-step">
-            <span className="map-index">03</span>
-            <div><strong>Human reviews when required</strong><small>Approve or deny in the console</small></div>
-            <span className="map-tag">REVIEW</span>
-          </div>
-          <div className="map-connector"><span /></div>
-          <div className="map-step">
-            <span className="map-index">04</span>
-            <div><strong>Runtime enforces the decision</strong><small>One-time permit · exact target</small></div>
-            <span className="map-tag">ENFORCE</span>
-          </div>
-          <div className="map-foot"><span className="map-status" /> A decision trail is recorded at each step</div>
-          <span className="map-caption">Illustration of the documented integration flow</span>
+        </div>
+        <div className="reference-hero-visual"><img src="/assets/trust-shield-globe.jpg" alt="Glowing TRUST OS shield floating above a connected digital globe" /></div>
+      </section>
+
+      <section className="reference-feature-row" id="features">
+        <a className="reference-feature-card" href="#platform"><span className="reference-feature-icon">▦</span><div><h3>AI-Powered Protection</h3><p>Understand and respond to digital risks with intelligent assistance.</p></div><span className="reference-arrow">→</span></a>
+        <a className="reference-feature-card" href="#solutions"><span className="reference-feature-icon">♙</span><div><h3>Complete Control</h3><p>Manage access, permissions and actions with clarity.</p></div><span className="reference-arrow">→</span></a>
+        <a className="reference-feature-card" href="#platform"><span className="reference-feature-icon">✣</span><div><h3>Cross-Platform Security</h3><p>Bring people, devices and applications into one view.</p></div><span className="reference-arrow">→</span></a>
+        <a className="reference-feature-card" href="#platform"><span className="reference-feature-icon">ϟ</span><div><h3>Real-Time Awareness</h3><p>See important activity and understand what needs attention.</p></div><span className="reference-arrow">→</span></a>
+      </section>
+
+      <section className="reference-ecosystem" id="platform">
+        <div className="reference-dashboard-frame"><img src="/assets/dashboard-preview.jpg" alt="Conceptual TRUST OS security dashboard preview" /></div>
+        <div className="reference-ecosystem-copy">
+          <div className="reference-kicker">BUILT FOR A SAFER DIGITAL TOMORROW</div>
+          <h2>More Than Security —<br />A Trusted Digital Ecosystem</h2>
+          <p>TRUST OS goes beyond traditional security tools. It is a connected approach to digital trust, designed around visibility, control and accountability.</p>
+          <a className="reference-outline-link" href="#solutions">Explore the ecosystem <span>→</span></a>
         </div>
       </section>
 
-      <section className="landing-strip" aria-label="Deployment model">
-        <span>BUILT TO RUN IN YOUR ENVIRONMENT</span>
-        <p>Self-hosted <b>·</b> Linux agents <b>·</b> Local-first setup <b>·</b> No hosted backend required</p>
-      </section>
-
-      <section id="capabilities" className="landing-features">
-        <div className="landing-section-heading">
-          <span>WHAT YOU CAN DO</span>
-          <h2>One place to see, review, and recover.</h2>
-          <p>TRUST OS brings together the operational controls needed to put approval and recovery into an AI-agent workflow.</p>
-        </div>
-        <div className="feature-grid">
-          <article><span className="feature-index">01 / VISIBILITY</span><h3>Know what is connected</h3><p>Enroll Linux agents with separate credentials. Heartbeats update device presence; stale agents are marked offline.</p><span className="feature-note">DEVICE INVENTORY · HEALTH STATUS</span></article>
-          <article><span className="feature-index">02 / GOVERNANCE</span><h3>Pause sensitive actions</h3><p>Evaluate tool, action, target, and sensitivity. Destructive requests can wait for an administrator's decision.</p><span className="feature-note">HUMAN APPROVAL · EXPLICIT DENIAL</span></article>
-          <article><span className="feature-index">03 / ENFORCEMENT</span><h3>Bind approval to the request</h3><p>Issue a single-use permit for the approved agent, operation, and target. The integration helper rejects replay and mismatches.</p><span className="feature-note">ONE-TIME PERMIT · 15-MINUTE EXPIRY</span></article>
-          <article><span className="feature-index">04 / DETECTION</span><h3>Surface unusual file activity</h3><p>The Linux agent compares file hashes and reports bursts of changes as security events for review.</p><span className="feature-note">5+ CHANGES · FIVE-SECOND POLL</span></article>
-          <article><span className="feature-index">05 / RECOVERY</span><h3>Check before restoring</h3><p>Create snapshots for allowed paths, verify their SHA-256 integrity, and restore without silently deleting newer files.</p><span className="feature-note">SCOPED PATHS · INTEGRITY CHECK</span></article>
-          <article><span className="feature-index">06 / ACCOUNTABILITY</span><h3>Keep an operational record</h3><p>Review a paginated audit trail and generate daily summaries of device coverage, security events, approvals, and recovery.</p><span className="feature-note">AUDIT LOG · DAILY REPORT</span></article>
+      <section className="reference-modules" id="solutions">
+        <div className="reference-section-intro"><div className="reference-kicker">INSIDE TRUST OS</div><h2>One platform. <span>Six connected layers.</span></h2><p>A unified foundation for understanding and governing digital activity.</p></div>
+        <div className="reference-module-grid">
+          <article><small>01 / MAP</small><div className="reference-module-symbol">◎</div><h3>Trust Graph</h3><p>Connect identities, devices, applications, services and data in one relationship view.</p></article>
+          <article><small>02 / UNDERSTAND</small><div className="reference-module-symbol">⌁</div><h3>Intent &amp; Risk Engine</h3><p>Understand the purpose and potential impact behind requested actions.</p></article>
+          <article><small>03 / GOVERN</small><div className="reference-module-symbol">◈</div><h3>Policy &amp; Enforcement</h3><p>Define how actions are allowed, denied, observed or escalated for approval.</p></article>
+          <article><small>04 / PROVE</small><div className="reference-module-symbol">⌗</div><h3>Evidence Ledger</h3><p>Keep a clear record of important decisions, approvals and activity.</p></article>
+          <article><small>05 / RECOVER</small><div className="reference-module-symbol">↶</div><h3>Recovery &amp; Continuity</h3><p>Support controlled recovery with history and verifiable restore points.</p></article>
+          <article><small>06 / ASSIST</small><div className="reference-module-symbol">✳</div><h3>AI Trust Assistant</h3><p>Make security context easier to understand while keeping humans in control.</p></article>
         </div>
       </section>
 
-      <section id="how-it-works" className="landing-flow">
-        <div className="flow-intro"><span>HOW IT FITS</span><h2>Keep the execution path yours.</h2><p>TRUST OS is a control plane and integration layer. Your agent or tool runtime calls the policy gate and must enforce its response before running a sensitive operation.</p><a href={`${repoUrl}#guarded-runtime-integration`}>Read the integration contract <span>↗</span></a></div>
-        <div className="flow-code" aria-label="Example policy request">
-          <div className="code-bar"><span>REQUEST SHAPE</span><span>POST /api/tools/evaluate</span></div>
-          <pre><code>{`{
-  "agent": "build-agent",
-  "tool": "filesystem",
-  "action": "delete",
-  "target": "/srv/app/cache",
-  "sensitivity": "production"
-}`}</code></pre>
-          <div className="code-result"><span>DECISION</span><strong>approval_required</strong></div>
-          <p>Never execute a destructive action when approval is required. The included TrustGuard helper demonstrates permit enforcement.</p>
-        </div>
+      <section className="reference-about" id="about">
+        <div><div className="reference-kicker">THE TRUST OS APPROACH</div><h2>More visibility.<br /><span>More control.</span><br />More trust.</h2></div>
+        <p>Digital trust should not be an afterthought. TRUST OS is being shaped as a practical control layer that helps people and organisations understand what is happening, decide what should happen, and keep a record of why.</p>
       </section>
 
-      <section id="security" className="landing-security">
-        <div className="security-heading"><span>SECURITY & OPERATIONS</span><h2>Designed for operators who need control, not another black box.</h2></div>
-        <div className="security-list">
-          <article><span>01</span><div><strong>Run it on your own host</strong><p>Local install defaults to loopback. Optional public access uses HTTPS through Caddy.</p></div></article>
-          <article><span>02</span><div><strong>Separate credentials</strong><p>Agent tokens are individually revocable and stored as hashes; admin-only operations require authentication.</p></div></article>
-          <article><span>03</span><div><strong>Back up and move on your terms</strong><p>Export the database and snapshots, update while preserving data, or remove containers without purging volumes.</p></div></article>
-          <article><span>04</span><div><strong>Know the current limits</strong><p>Activity detection is a polling heuristic—not real-time prevention. TRUST OS does not ship with an AI model or tool runner.</p></div></article>
-        </div>
-      </section>
-
-      <section id="download" className="landing-download">
-        <div><span>GET THE SELF-HOSTED PACKAGE</span><h2>Download the source.<br />Install it on your Linux host.</h2><p>The ZIP contains the application, Docker setup, Linux agent, and install scripts. No hosted service or account required.</p></div>
-        <div className="download-card">
-          <div className="download-card-top"><span className="download-file">ZIP</span><div><strong>TRUST OS source package</strong><small>Latest source from GitHub · ZIP archive</small></div></div>
-          <a className="primary-cta" href={downloadUrl}>Download .zip <span>↓</span></a>
-          <p>Requires Docker Engine, Compose v2, Python 3, and curl.</p>
-          <a className="download-guide" href={`${repoUrl}#install-for-one-host`}>View install and security notes <span>↗</span></a>
-        </div>
-      </section>
-
-      <footer className="landing-footer">
-        <a className="landing-brand" href="#top"><span className="brand-mark">T</span><strong>TRUST OS</strong></a>
-        <span>Self-hosted governance and recovery for Linux agent workflows.</span>
-        <a href={repoUrl}>Source repository ↗</a>
+      <footer className="reference-footer" id="resources">
+        <a className="reference-brand" href="#home"><svg viewBox="0 0 48 54" aria-hidden="true"><path d="M24 2 44 10v15c0 13-8.2 21.2-20 27C12.2 46.2 4 38 4 25V10L24 2Z" fill="none" stroke="currentColor" strokeWidth="4"/><path d="M13 19h22M24 15v25M17 20l7 8 7-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg><span>TRUST <b>OS</b></span></a>
+        <p>© 2027 TRUST OS. Secure. Control. Trust.</p>
+        <a href="#home">Back to top ↑</a>
       </footer>
     </main>
   );

@@ -1,0 +1,119 @@
+html:has(.landing) { scroll-behavior: smooth; }
+.landing { min-height: 100vh; overflow-x: hidden; background: #020812; color: #f6f9fd; font-family: "DM Sans", Inter, Arial, sans-serif; }
+.landing a { color: inherit; text-decoration: none; }
+.reference-topbar { height: 82px; padding: 0 max(4.5vw,28px); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(109,158,210,.12); background: rgba(2,8,18,.95); position: sticky; top: 0; z-index: 20; }
+.reference-brand { display:flex; align-items:center; gap:12px; font-size:25px; font-weight:800; letter-spacing:-1.1px; white-space:nowrap; }
+.reference-brand svg { width:43px; height:49px; color:#078fff; }
+.reference-brand b { color:#078fff; }
+.reference-nav { display:flex; gap:clamp(18px,3vw,48px); align-items:center; font-size:14px; color:#e3eaf4; }
+.reference-nav a { height:82px; display:flex; align-items:center; position:relative; }
+.reference-nav a.selected:after { content:""; height:2px; position:absolute; bottom:14px; left:0; right:0; background:#079dff; }
+.reference-nav a span { font-size:17px; margin-left:6px; }
+.reference-header-cta { border-radius:28px; background:#078ff0; padding:12px 18px; font-weight:700; font-size:12px; box-shadow:0 0 22px rgba(0,143,255,.18); }
+.reference-header-cta span { margin-left:7px; font-size:17px; }
+.reference-nav-toggle { display:none; }
+.reference-hero { min-height:465px; display:grid; grid-template-columns:46% 54%; align-items:center; padding:30px 4.8vw 10px; position:relative; }
+.reference-hero-content { z-index:2; padding-bottom:10px; }
+.reference-pill { display:inline-flex; align-items:center; gap:9px; border:1px solid rgba(60,207,177,.4); border-radius:22px; padding:7px 13px; font-size:12px; font-weight:700; background:rgba(0,35,38,.35); margin-bottom:22px; }
+.reference-pill i { width:10px; height:10px; background:#00d99a; border-radius:50%; box-shadow:0 0 12px #00d99a; }
+.reference-hero h1 { font-size:clamp(62px,6.3vw,91px); line-height:.96; letter-spacing:-5px; margin:0; font-weight:800; }
+.reference-hero h1 span { color:#078ff0; }
+.reference-hero h2 { font-size:clamp(32px,3.7vw,54px); line-height:1.08; letter-spacing:-2px; margin:5px 0 18px; }
+.reference-hero-content>p { font-size:18px; line-height:1.5; color:#d2dce8; max-width:530px; margin:0; }
+.reference-hero-buttons { display:flex; gap:18px; align-items:center; margin-top:25px; }
+.reference-primary,.reference-secondary { height:49px; padding:0 22px; border-radius:26px; display:inline-flex; align-items:center; gap:12px; font-size:14px; font-weight:700; }
+.reference-primary { background:#078ff0; }
+.reference-primary span { font-size:20px; }
+.reference-secondary { border:1px solid #9eb6d1; }
+.reference-play { width:19px; height:19px; border-radius:50%; background:#9ec9ff; color:#09223d; font-size:9px; display:grid; place-items:center; }
+.reference-trust-points { display:flex; margin-top:30px; }
+.reference-trust-points>div { display:flex; align-items:center; gap:11px; padding:0 24px; border-left:1px solid rgba(109,158,210,.3); }
+.reference-trust-points>div:first-child { padding-left:0; border:0; }
+.reference-trust-points p { display:flex; flex-direction:column; margin:0; line-height:1.35; }
+.reference-trust-points b { font-size:12px; }
+.reference-trust-points small { font-size:11px; color:#a9bbd0; }
+.reference-mini-shield,.reference-globe-icon,.reference-bolt { font-size:27px; color:#168fff; font-weight:700; }
+.reference-hero-visual { height:430px; position:relative; display:flex; align-items:center; justify-content:center; margin-right:-4.8vw; overflow:hidden; }
+.reference-hero-visual:before { content:""; position:absolute; width:78%; height:80%; background:#006bd8; filter:blur(85px); opacity:.13; }
+.reference-hero-visual img { width:100%; height:100%; object-fit:contain; position:relative; mix-blend-mode:screen; }
+.reference-feature-row { margin:0 3.2vw 52px; display:grid; grid-template-columns:repeat(4,1fr); gap:15px; }
+.reference-feature-card { min-height:123px; border:1px solid rgba(107,157,208,.36); border-radius:17px; background:linear-gradient(135deg,rgba(12,28,49,.95),rgba(5,15,29,.96)); display:flex; align-items:center; gap:18px; padding:20px 19px; position:relative; transition:.2s; }
+.reference-feature-card:hover { border-color:#138ff0; transform:translateY(-3px); }
+.reference-feature-icon { font-size:34px; color:#168fff; line-height:1; min-width:42px; text-align:center; text-shadow:0 0 16px rgba(0,140,255,.4); }
+.reference-feature-card h3 { font-size:15px; margin:0 0 6px; }
+.reference-feature-card p { font-size:12px; line-height:1.4; color:#c1ccda; margin:0; max-width:200px; }
+.reference-arrow { position:absolute; right:13px; bottom:13px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:#102542; border:1px solid rgba(0,137,255,.55); color:#d8eeff; font-size:18px; }
+.reference-ecosystem { display:grid; grid-template-columns:1.03fr .97fr; gap:55px; align-items:center; padding:0 4.3vw 92px; }
+.reference-dashboard-frame { border:1px solid rgba(92,151,209,.4); border-radius:17px; overflow:hidden; box-shadow:0 0 30px rgba(0,111,255,.09); background:#071321; }
+.reference-dashboard-frame img { width:100%; display:block; }
+.reference-kicker { font-size:13px; font-weight:800; letter-spacing:1.2px; color:#079fff; margin-bottom:13px; }
+.reference-ecosystem-copy h2 { font-size:clamp(30px,3vw,43px); line-height:1.15; letter-spacing:-1.4px; margin:0 0 17px; }
+.reference-ecosystem-copy p { font-size:15px; line-height:1.6; color:#d0d9e5; max-width:500px; }
+.reference-outline-link { display:inline-flex; gap:12px; align-items:center; border:1px solid #9eb6d1; border-radius:24px; padding:10px 17px; font-size:13px; font-weight:700; margin-top:4px; }
+.reference-outline-link span { font-size:18px; color:#4bb8ff; }
+.reference-modules { padding:85px 4.3vw 95px; background:linear-gradient(180deg,rgba(7,19,34,.75),rgba(2,8,18,0)); }
+.reference-section-intro { text-align:center; margin-bottom:38px; }
+.reference-section-intro h2 { font-size:clamp(30px,4vw,47px); letter-spacing:-1.7px; margin:0 0 10px; }
+.reference-section-intro h2 span,.reference-about h2 span { color:#168fff; }
+.reference-section-intro p { font-size:14px; color:#aab9cb; }
+.reference-module-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:15px; max-width:1280px; margin:auto; }
+.reference-module-grid article { padding:25px; border:1px solid rgba(107,157,208,.25); background:rgba(9,23,40,.8); min-height:220px; border-radius:12px; }
+.reference-module-grid small { font-size:10px; letter-spacing:1.4px; color:#6d91b6; }
+.reference-module-symbol { font-size:29px; color:#168fff; margin:18px 0 9px; }
+.reference-module-grid h3 { font-size:18px; margin:0 0 8px; }
+.reference-module-grid p { font-size:13px; color:#9fb0c4; line-height:1.6; margin:0; }
+.reference-about { display:flex; justify-content:space-between; align-items:center; gap:50px; padding:70px 8vw 95px; border-top:1px solid rgba(109,158,210,.12); }
+.reference-about h2 { font-size:45px; line-height:1.1; letter-spacing:-1.7px; margin:0; }
+.reference-about>p { max-width:520px; color:#aebed0; font-size:15px; line-height:1.8; }
+.reference-footer { border-top:1px solid rgba(109,158,210,.15); padding:25px 4.5vw; display:flex; align-items:center; justify-content:space-between; color:#8295ab; font-size:12px; }
+.reference-footer .reference-brand { font-size:18px; color:#f4f8fc; }
+.reference-footer .reference-brand svg { width:29px; height:34px; }
+.reference-footer p { margin:0; }
+@media(max-width:1050px) {
+  .reference-nav { gap:16px; font-size:12px; }
+  .reference-header-cta { display:none; }
+  .reference-hero { grid-template-columns:1fr 1fr; }
+  .reference-hero-visual { height:360px; }
+  .reference-hero-content>p { font-size:15px; }
+  .reference-trust-points>div { padding:0 12px; }
+  .reference-feature-row { grid-template-columns:repeat(2,1fr); }
+  .reference-feature-card { min-height:110px; }
+  .reference-ecosystem { gap:30px; }
+}
+@media(max-width:680px) {
+  .reference-topbar { height:70px; padding:0 19px; }
+  .reference-brand { font-size:21px; }
+  .reference-brand svg { width:35px; }
+  .reference-nav-toggle { display:flex; flex-direction:column; gap:5px; border:0; background:transparent; padding:10px; }
+  .reference-nav-toggle i { display:block; width:23px; height:2px; background:#eaf5ff; }
+  .reference-nav { display:none; position:absolute; top:69px; left:0; right:0; height:auto; padding:15px 22px 22px; background:#06111f; flex-direction:column; align-items:flex-start; gap:0; }
+  .reference-nav.open { display:flex; }
+  .reference-nav a { height:42px; }
+  .reference-nav a.selected:after { display:none; }
+  .reference-hero { display:flex; flex-direction:column; align-items:stretch; padding:47px 20px 5px; }
+  .reference-hero h1 { font-size:65px; letter-spacing:-4px; }
+  .reference-hero h2 { font-size:35px; letter-spacing:-1.5px; }
+  .reference-hero-content>p { font-size:14px; }
+  .reference-hero-buttons { gap:10px; flex-wrap:wrap; }
+  .reference-primary,.reference-secondary { height:44px; padding:0 15px; font-size:11px; }
+  .reference-trust-points { gap:10px; justify-content:space-between; }
+  .reference-trust-points>div { padding:0 8px; gap:6px; }
+  .reference-trust-points b { font-size:9px; }
+  .reference-trust-points small { font-size:8px; }
+  .reference-mini-shield,.reference-globe-icon,.reference-bolt { font-size:20px; }
+  .reference-hero-visual { height:260px; margin:0 -20px; }
+  .reference-feature-row { grid-template-columns:1fr; margin:10px 17px 45px; gap:10px; }
+  .reference-feature-card { min-height:96px; padding:14px; }
+  .reference-ecosystem { grid-template-columns:1fr; padding:0 18px 65px; gap:25px; }
+  .reference-ecosystem-copy h2 { font-size:32px; }
+  .reference-ecosystem-copy p { font-size:13px; }
+  .reference-modules { padding:60px 18px; }
+  .reference-module-grid { grid-template-columns:1fr; }
+  .reference-module-grid article { min-height:185px; }
+  .reference-section-intro h2 { font-size:32px; }
+  .reference-about { display:block; padding:55px 20px 65px; }
+  .reference-about h2 { font-size:38px; }
+  .reference-about>p { font-size:13px; margin-top:24px; }
+  .reference-footer { padding:22px 19px; flex-wrap:wrap; gap:12px; }
+  .reference-footer p { order:3; width:100%; }
+}
